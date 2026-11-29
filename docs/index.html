@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" sizes="167x167" href="icones/icone-167.png">
 <link rel="apple-touch-icon" sizes="152x152" href="icones/icone-152.png">
 <script>window.SITE_ESTATICO = true;</script>
-<script src="config.js?v=V1.5%20-%2020%2F11%2F2026"></script><meta name="referrer" content="no-referrer">
+<script src="config.js?v=V1.6.1%20-%2029%2F11%2F2026"></script><meta name="referrer" content="no-referrer">
 <title>Gestão Financeira</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -679,6 +679,19 @@ input:focus,select:focus,textarea:focus{background:#fff;box-shadow:0 0 0 4px rgb
 /* celular estreito: o título da tela já aparece grande logo abaixo — o topo fica só com os botões */
 @media (max-width:430px){.topo .trilha b{font-size:0}}
 @media print{.barra-filtro,.toast{display:none!important}}
+
+/* ================= V1.6: apagar/dispensar no sino ================= */
+.sino-cab{gap:8px}
+.sino-cab .dica{margin-left:auto}
+.sino-limpar{background:none;border:0;color:var(--acento);font-size:12.5px;font-weight:700;cursor:pointer;padding:2px 4px;white-space:nowrap}
+.sino-limpar:hover{text-decoration:underline}
+.sino-linha{display:flex;align-items:stretch;border-top:1px solid var(--linha)}
+.sino-linha .sino-item{border-top:0;flex:1;min-width:0}
+.sino-x{flex:none;width:38px;background:none;border:0;color:var(--tinta-3);cursor:pointer;display:flex;align-items:center;justify-content:center;opacity:.55}
+.sino-x .ico{width:15px;height:15px}
+.sino-linha:hover .sino-x,.sino-x:focus-visible{opacity:1}
+.sino-x:hover{color:var(--vermelho);background:var(--vermelho-bg)}
+@media (hover:none){.sino-x{opacity:.8}}
 </style>
 
 </head>
@@ -726,7 +739,7 @@ window.SPLASH = (function () {
   };
 })()</script>
 <div id="app"></div><div id="toasts" aria-live="polite"></div>
-<script>window.APP_VERSAO = 'V1.5 - 20/11/2026';</script>
+<script>window.APP_VERSAO = 'V1.6.1 - 29/11/2026';</script>
 <script>
 window.__erros = []; window.addEventListener('error', function (e) {
   try {
@@ -764,6 +777,13 @@ const modoDiscreto = () => discreto;
 function definirDiscreto(sim) { discreto = !!sim; try { localStorage.setItem('cc_discreto', sim ? '1' : '0'); } catch (_) {} document.documentElement.classList.toggle('discreto', discreto); }
 const brl = v => discreto ? 'R$ ••••' : (Number(v) < 0 ? '− ' : '') + 'R$ ' + fmtN(Math.abs(Number(v) || 0), 2);
 const hoje = () => new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
+/** V1.6: mês que as telas abrem — até o dia 5, o mês anterior (ainda em acerto); do dia 6 em diante, o mês corrente. */
+const DIA_VIRADA = 5;
+// V1.6.1: o servidor diz se o mês anterior já foi fechado; fechado antes do dia 5, as telas já abrem no mês corrente
+let refServidor = null;   // { dia, mes }
+const definirMesReferencia = m => { refServidor = /^\d{4}-\d{2}$/.test(m || '') ? { dia: hoje(), mes: m } : null; };
+const mesReferencia = () => { const d = hoje(), m = d.slice(0, 7); if (Number(d.slice(8, 10)) > DIA_VIRADA) return m; const [a, n] = m.split('-').map(Number), ant = n === 1 ? (a - 1) + '-12' : a + '-' + String(n - 1).padStart(2, '0');
+  return refServidor && refServidor.dia === d && (refServidor.mes === m || refServidor.mes === ant) ? refServidor.mes : ant; };
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const MESES_CURTOS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 const cap = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
@@ -839,14 +859,17 @@ function ico(nome, extra) {
   const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', 'ico' + (extra ? ' ' + extra : '')); s.setAttribute('aria-hidden', 'true');
   const p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); p.setAttribute('d', ICONES[nome] || ICONES.info); s.append(p); return s;
 }
-return { h, limpar, fmtData, fmtDataCurta, fmtN, brl, modoDiscreto, definirDiscreto, hoje, MESES, cap, rotuloMes, rotuloMesCurto, somarMeses, qs, semAcento, iniciais, primeiroNome, lerValor, valorEdicao, ico };
+return { h, limpar, fmtData, fmtDataCurta, fmtN, brl, modoDiscreto, definirDiscreto, hoje, mesReferencia, definirMesReferencia, DIA_VIRADA, MESES, cap, rotuloMes, rotuloMesCurto, somarMeses, qs, semAcento, iniciais, primeiroNome, lerValor, valorEdicao, ico };
 })();
 </script>
 <script>/* api */
 const __m_api = (() => {
 // Cliente da API: as chamadas vão por google.script.run.api(...) (Apps Script), com a mesma interface de um fetch REST.
 class ErroApi extends Error { constructor(msg, status, dados) { super(msg); this.status = status; this.dados = dados; } }
-const estado = { perfil: null, dominios: null, mes: null };
+let dominios_ = null;
+const estado = { perfil: null, mes: null,
+  get dominios() { return dominios_; },
+  set dominios(d) { dominios_ = d; if (d && d.mes_referencia) __m_util.definirMesReferencia(d.mes_referencia); } };
 let aoExpirar = () => {};
 const definirAoExpirar = fn => { aoExpirar = fn; };
 /**
@@ -1006,7 +1029,7 @@ return { ErroApi, estado, definirAoExpirar, api, GET, POST, PUT, DEL, baixar, sa
 </script>
 <script>/* ui */
 const __m_ui = (() => {
-const { h, ico, limpar, rotuloMes, somarMeses, hoje } = __m_util;
+const { h, ico, limpar, rotuloMes, somarMeses, hoje, mesReferencia, DIA_VIRADA } = __m_util;
 const { estado } = __m_api;
 function toast(msg, erro) { const t = h('div', { class: 'toast' + (erro ? ' erro' : ''), role: erro ? 'alert' : 'status' }, msg); document.getElementById('toasts').append(t); setTimeout(() => t.remove(), erro ? 7000 : 3800); }
 /** V1.5: aviso com um botão (ex.: "Desfazer"), que fica ~10 s na tela. */
@@ -1126,13 +1149,13 @@ function cabPagina(titulo, texto, direita) { return h('div', { class: 'cab-pagin
 
 /** Seletor de mês ‹ Novembro de 2026 › (lembra o mês escolhido entre as telas). */
 function seletorMes(aoMudar, inicial) {
-  let mes = inicial || estado.mes || hoje().slice(0, 7);
+  let mes = inicial || estado.mes || mesReferencia();   // V1.6: até o dia 5, abre no mês anterior
   const rot = h('span'), entrada = h('input', { type: 'month', value: mes, 'aria-label': 'Escolher mês', onchange: e => { if (/^\d{4}-\d{2}$/.test(e.target.value)) ir(e.target.value); } });
   const el = h('div', { class: 'seletor-mes' },
     h('button', { type: 'button', 'aria-label': 'Mês anterior', title: 'Mês anterior', onclick: () => ir(somarMeses(mes, -1)) }, ico('esq')),
     h('label', { class: 'rot', style: { margin: 0, color: 'inherit' } }, rot, entrada),
     h('button', { type: 'button', 'aria-label': 'Próximo mês', title: 'Próximo mês', onclick: () => ir(somarMeses(mes, 1)) }, ico('dir')),
-    h('button', { type: 'button', class: 'hoje', title: 'Voltar ao mês atual', onclick: () => ir(hoje().slice(0, 7)) }, 'Hoje'));
+    h('button', { type: 'button', class: 'hoje', title: Number(hoje().slice(8, 10)) <= DIA_VIRADA ? 'Voltar ao mês em acerto (até o dia ' + DIA_VIRADA + ', o mês anterior)' : 'Voltar ao mês atual', onclick: () => ir(mesReferencia()) }, 'Atual'));
   const pintar = () => { rot.textContent = rotuloMes(mes); entrada.value = mes; };
   function ir(m) { mes = m; estado.mes = m; pintar(); aoMudar(m); }
   pintar(); estado.mes = mes; return { el, valor: () => mes };
@@ -1659,7 +1682,9 @@ async function formLote(perfil, aoSalvar, cartaoInicial, mesInicial, opcoes = {}
     limpar(statusPdf).append(h('div', { class: 'aviso ' + (novos.length ? 'ok' : 'atencao') },
       r.aviso || `Li ${r.itens.length} lançamento(s) da fatura de ${rotuloMes(r.mes)}: soma ${brl(r.soma_itens)}${confere}`,
       (r.cartoes || []).length > 1 ? h('div', { style: { marginTop: '4px' } }, 'Cartões lidos nesta fatura: ', r.cartoes.map(c => `${c.nome} (${c.itens} · ${brl(c.soma)})`).join(' · '), '.') : null,
-      dup ? h('div', {}, `${dup} já estava(m) lançado(s) nesta fatura e não foram repetidos.`) : null,
+      // V1.6: os que já estão no app ficam de fora — e dá para ver quais foram
+      dup ? h('details', { style: { marginTop: '6px' } }, h('summary', {}, `${dup} já estava(m) no app e não vão de novo`),
+        h('ul', { style: { margin: '6px 0 0 18px' } }, r.itens.filter(i => i.duplicado).map(i => h('li', {}, `${i.descricao} — ${brl(i.valor_parcela)}${i.parcelas > 1 ? ` (${i.parcela_atual}/${i.parcelas})` : ''}: ${i.ja_lancado ? i.ja_lancado.motivo : 'já lançada'}`)))) : null,
       novos.length ? h('div', { style: { marginTop: '4px' } }, h('b', {}, 'Agora marque em “Dividir” as compras do casal'), ' e confira os valores antes de lançar.') : null,
       (r.sem_data || []).length ? h('details', { style: { marginTop: '6px' } }, h('summary', {}, `${r.sem_data.length} linha(s) com valor que não reconheci como compra — confira se falta alguma`), h('ul', { style: { margin: '6px 0 0 18px' } }, r.sem_data.map(x => h('li', {}, x.descricao)))) : null,
       r.ignorados.length ? h('details', { style: { marginTop: '6px' } }, h('summary', {}, `${r.ignorados.length} linha(s) ignorada(s) (pagamentos, saldos, totais)`), h('ul', { style: { margin: '6px 0 0 18px' } }, r.ignorados.map(x => h('li', {}, x.descricao + ' — ' + brl(x.valor))))) : null));
@@ -1682,7 +1707,12 @@ async function formLote(perfil, aoSalvar, cartaoInicial, mesInicial, opcoes = {}
       if (!itens.length) { msg.textContent = 'Preencha pelo menos um item.'; return; }
       const sem = itens.findIndex(i => !i.data_compra); if (sem >= 0) { msg.textContent = `Linha ${sem + 1}: informe a data da compra (para parcelas em andamento, a data da compra original).`; return; }
       const btn = ev && ev.target; if (btn) btn.disabled = true;
-      try { const r = await POST('/api/compras/lote', { cartao_id: cartao.value, fatura: fatura.value, itens }); c(); toast(`${r.n} item(ns) lançado(s) — ${brl(r.valor_na_fatura)} na fatura.`); carregarDominios(true); aoSalvar && aoSalvar(r); }
+      try {
+        const r = await POST('/api/compras/lote', { cartao_id: cartao.value, fatura: fatura.value, itens }), pul = (r.pulados || []).length;
+        // V1.6: o servidor confere de novo (vale também se o cartão ou a fatura mudaram depois de ler o PDF) e pula os repetidos
+        if (!r.n) { msg.textContent = pul === itens.length ? `Nada a lançar: ${pul === 1 ? 'este item já está' : `os ${pul} itens já estão`} nesta fatura.` : 'Nada a lançar.'; return; }
+        c(); toast(`${r.n} item(ns) lançado(s) — ${brl(r.valor_na_fatura)} na fatura.` + (pul ? ` ${pul} repetido(s) não subiram (já estavam no app).` : '')); carregarDominios(true); aoSalvar && aoSalvar(r);
+      }
       catch (e) { msg.textContent = e.message; } finally { if (btn) btn.disabled = false; } } }] });
   mm.el.querySelector('.modal').classList.add('lote-modal');
   if (opcoes.pdf) setTimeout(() => arquivo.click(), 60);
@@ -2293,8 +2323,10 @@ return { render, formGanho };
 
 <script>/* pages/acerto */
 const __m_pages_acerto = (() => {
-const { h, limpar, brl, fmtData, fmtDataCurta, hoje, lerValor, valorEdicao, primeiroNome, iniciais, ico } = __m_util;
-const { GET, POST, DEL, baixar } = __m_api;
+const { h, limpar, brl, fmtData, fmtDataCurta, hoje, lerValor, valorEdicao, primeiroNome, iniciais, ico, mesReferencia, rotuloMes } = __m_util;
+const { GET, POST, DEL, baixar, estado, carregarDominios } = __m_api;
+// V1.6.1: depois de fechar/reabrir, pergunta ao servidor qual mês as telas devem abrir
+const atualizarReferencia = async () => { try { await carregarDominios(true); } catch (_) {} };
 const { cabPagina, seletorMes, tabela, modal, confirmar, toast, campo, segmentos, chipDivisao, aposExcluir } = __m_ui;
 const { fraseAcerto } = __m_pages_resumo;
 
@@ -2333,11 +2365,11 @@ async function render(alvo, { perfil }) {
     corpo.append(h('div', { class: 'destaque' + (zerado ? ' zerado' : '') }, h('div', { class: 'txt' }, h('div', { class: 'r' }, 'Resultado de ' + ac.rotulo), h('div', { class: 'frase' }, frase), h('div', { class: 'd' }, det)),
       ac.fechado ? null : h('button', { class: 'btn', type: 'button', onclick: () => formAcerto(perfil, ac, recarregar) }, ico('troca'), 'Registrar acerto')));
     // V1.5: fechamento do mês — depois do acerto, trava o que muda os números do mês (reabrir fica registrado e avisa o outro)
-    const hojeMes = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 7);
+    const prazo = ac.prazo_fechar ? fmtData(ac.prazo_fechar) : '';   // V1.6: cada mês pode ser fechado até o dia 5 do mês seguinte
     if (ac.fechado) corpo.append(h('div', { class: 'aviso fechado' }, ico('cadeado'), h('span', {}, ` ${ac.rotulo} está fechado (por ${primeiroNome(ac.fechado.por_nome)} em ${fmtData(String(ac.fechado.em).slice(0, 10))}). Lançamentos que mudam os valores deste mês ficam travados; descrição e categoria ainda podem ser corrigidas. `),
-      h('button', { class: 'btn sec mini', type: 'button', onclick: async () => { if (!(await confirmar('Reabrir ' + ac.rotulo + '?', 'Os lançamentos deste mês voltam a poder ser alterados. ' + (perfil.parceiro ? perfil.parceiro.apelido + ' será avisado(a).' : ''), 'Reabrir'))) return; try { await POST('/api/meses/' + mes + '/reabrir', {}); toast('Mês reaberto.'); recarregar(); } catch (e) { toast(e.message, true); } } }, 'Reabrir o mês')));
-    else if (mes <= hojeMes) corpo.append(h('div', { class: 'aviso info fechar-mes' }, ico('cadeado'), h('span', {}, ac.pendente ? ' Quando o acerto estiver feito, feche o mês: os números dele não mudam mais sem querer. ' : ' Tudo acertado? Feche o mês para os números dele não mudarem sem querer. '),
-      h('button', { class: 'btn sec mini', type: 'button', onclick: async () => { if (!(await confirmar('Fechar ' + ac.rotulo + '?', (ac.pendente ? `Ainda falta acertar ${brl(ac.pendente.valor)}. ` : '') + 'Compras, pix e gastos fixos que mudam os valores deste mês ficam travados até alguém reabrir. Marcar fatura ou conta como paga continua liberado.', 'Fechar o mês'))) return; try { await POST('/api/meses/' + mes + '/fechar', {}); toast(ac.rotulo + ' fechado.'); recarregar(); } catch (e) { toast(e.message, true); } } }, 'Fechar o mês')));
+      h('button', { class: 'btn sec mini', type: 'button', onclick: async () => { if (!(await confirmar('Reabrir ' + ac.rotulo + '?', 'Os lançamentos deste mês voltam a poder ser alterados. ' + (perfil.parceiro ? perfil.parceiro.apelido + ' será avisado(a).' : ''), 'Reabrir'))) return; try { await POST('/api/meses/' + mes + '/reabrir', {}); atualizarReferencia(); toast('Mês reaberto.'); recarregar(); } catch (e) { toast(e.message, true); } } }, 'Reabrir o mês')));
+    else if (ac.pode_fechar) corpo.append(h('div', { class: 'aviso info fechar-mes' }, ico('cadeado'), h('span', {}, (ac.pendente ? ' Quando o acerto estiver feito, feche o mês: os números dele não mudam mais sem querer.' : ' Tudo acertado? Feche o mês para os números dele não mudarem sem querer.') + (prazo ? ` Dá para fechar até ${prazo}. ` : ' ')),
+      h('button', { class: 'btn sec mini', type: 'button', onclick: async () => { if (!(await confirmar('Fechar ' + ac.rotulo + '?', (ac.pendente ? `Ainda falta acertar ${brl(ac.pendente.valor)}. ` : '') + 'Compras, pix e gastos fixos que mudam os valores deste mês ficam travados até alguém reabrir. Marcar fatura ou conta como paga continua liberado.', 'Fechar o mês'))) return; try { await POST('/api/meses/' + mes + '/fechar', {}); const antes = mesReferencia(); await atualizarReferencia(); const ref = mesReferencia(); if (ref !== antes) { estado.mes = ref; toast(ac.rotulo + ' fechado. Agora o app já mostra ' + rotuloMes(ref).toLowerCase() + '.'); } else toast(ac.rotulo + ' fechado.'); recarregar(); } catch (e) { toast(e.message, true); } } }, 'Fechar o mês')));
     // comparação
     const tot = v => v == null ? h('span', { title: 'Privado: você vê só o que é dividido' }, '—') : brl(v);
     const linha = (rot, fa, fb, cls) => [h('td', { class: cls || '' }, rot), h('td', { class: 'num ' + (cls || '') }, fa), h('td', { class: 'num ' + (cls || '') }, fb)];
@@ -2681,7 +2713,7 @@ return { render };
 const __m_main = (() => {
 const { h, ico, limpar, qs, iniciais, primeiroNome, modoDiscreto, definirDiscreto } = __m_util;
 const { GET, POST, estado, definirAoExpirar, carregarDominios, definirSessao, lerSessao, lerManter, definirManter, retomarSilencioso } = __m_api;
-const { toast, campo } = __m_ui;
+const { toast, campo, confirmar } = __m_ui;
 const ROTAS = {
   resumo: { titulo: 'Início', icone: 'home', grupo: 'Visão geral', cor: '#0E4D5B', mod: () => __m_pages_resumo },
   acerto: { titulo: 'Acerto do mês', icone: 'balanca', grupo: 'Visão geral', cor: '#5E5CE6', mod: () => __m_pages_acerto },
@@ -2867,15 +2899,24 @@ function montarSino() {
     const nov = dados.novidades || [], n = dados.itens.length;
     limpar(lista);
     // V1.3: novidades do(a) parceiro(a) — compras e pix/débito divididos lançados, alterados ou excluídos
+    // V1.6: cada linha tem um "×" — novidades são apagadas; avisos são dispensados (voltam se a situação mudar)
+    const xis = (titulo, acao) => h('button', { type: 'button', class: 'sino-x', title: titulo, 'aria-label': titulo, onclick: async ev => { ev.stopPropagation(); try { await acao(); } catch (e) { toast(e.message, true); } } }, ico('x'));
     if (nov.length) {
-      lista.append(h('div', { class: 'sino-cab' }, h('b', {}, 'Novidades' + (estado.perfil && estado.perfil.parceiro ? ' de ' + estado.perfil.parceiro.apelido : '')), h('span', { class: 'dica' }, dados.nao_lidas ? dados.nao_lidas + (dados.nao_lidas === 1 ? ' nova' : ' novas') : '')));
-      nov.slice(0, 15).forEach(x => lista.append(h('button', { type: 'button', class: 'sino-item novidade' + (x.lida ? ' lida' : ''), onclick: () => irPara(x) },
-        h('span', { class: 'sino-ponto' }), h('span', {}, h('b', {}, x.titulo), h('span', { class: 'dica' }, x.texto), h('span', { class: 'sino-quando' }, quando(x.criado_em))))));
+      lista.append(h('div', { class: 'sino-cab' }, h('b', {}, 'Novidades' + (estado.perfil && estado.perfil.parceiro ? ' de ' + estado.perfil.parceiro.apelido : '')),
+        h('span', { class: 'dica' }, dados.nao_lidas ? dados.nao_lidas + (dados.nao_lidas === 1 ? ' nova' : ' novas') : ''),
+        h('button', { type: 'button', class: 'sino-limpar', onclick: async ev => { ev.stopPropagation(); if (!(await confirmar('Apagar todas as novidades?', 'As novidades somem do sino para você (os lançamentos não mudam). Não dá para desfazer.', 'Apagar todas'))) return;
+          try { const r = await POST('/api/notificacoes/apagar', { todas: true }); dados.novidades = []; dados.nao_lidas = r.nao_lidas; pintar(); desenhar(); toast(r.apagadas + ' novidade(s) apagada(s).'); } catch (e) { toast(e.message, true); } } }, 'Apagar todas')));
+      nov.slice(0, 15).forEach(x => lista.append(h('div', { class: 'sino-linha' }, h('button', { type: 'button', class: 'sino-item novidade' + (x.lida ? ' lida' : ''), onclick: () => irPara(x) },
+        h('span', { class: 'sino-ponto' }), h('span', {}, h('b', {}, x.titulo), h('span', { class: 'dica' }, x.texto), h('span', { class: 'sino-quando' }, quando(x.criado_em)))),
+        xis('Apagar esta novidade', async () => { const r = await POST('/api/notificacoes/apagar', { ids: [x.id] }); dados.novidades = dados.novidades.filter(y => y.id !== x.id); dados.nao_lidas = r.nao_lidas; pintar(); desenhar(); }))));
     }
-    lista.append(h('div', { class: 'sino-cab' + (nov.length ? ' sep' : '') }, h('b', {}, 'Avisos'), h('span', { class: 'dica' }, n ? n + (n === 1 ? ' aviso' : ' avisos') : '')));
+    lista.append(h('div', { class: 'sino-cab' + (nov.length ? ' sep' : '') }, h('b', {}, 'Avisos'), h('span', { class: 'dica' }, n ? n + (n === 1 ? ' aviso' : ' avisos') : ''),
+      n > 1 ? h('button', { type: 'button', class: 'sino-limpar', onclick: async ev => { ev.stopPropagation();
+        try { await POST('/api/avisos/dispensar', { chaves: dados.itens.map(x => x.chave) }); dados.itens = []; dados.selos = {}; mostrar(dados); toast('Avisos dispensados. Voltam se a situação mudar.'); } catch (e) { toast(e.message, true); } } }, 'Dispensar todos') : null));
     if (!n) { lista.append(h('p', { class: 'dica', style: { padding: '6px 14px 14px', margin: 0 } }, 'Tudo em dia: nenhuma fatura vencendo, nenhum limite estourado e nenhum acerto pendente.')); return; }
-    dados.itens.forEach(x => lista.append(h('button', { type: 'button', class: 'sino-item ' + x.tipo + ' ' + x.nivel, onclick: () => irPara(x) },
-      h('span', { class: 'sino-ponto' }), h('span', {}, h('b', {}, x.titulo), h('span', { class: 'dica' }, x.texto)))));
+    dados.itens.forEach(x => lista.append(h('div', { class: 'sino-linha' }, h('button', { type: 'button', class: 'sino-item ' + x.tipo + ' ' + x.nivel, onclick: () => irPara(x) },
+      h('span', { class: 'sino-ponto' }), h('span', {}, h('b', {}, x.titulo), h('span', { class: 'dica' }, x.texto))),
+      x.chave ? xis('Dispensar este aviso (volta se a situação mudar)', async () => { await POST('/api/avisos/dispensar', { chave: x.chave }); dados.itens = dados.itens.filter(y => y !== x); dados.selos = {}; dados.itens.forEach(y => { dados.selos[y.rota] = (dados.selos[y.rota] || 0) + 1; }); mostrar(dados); }) : null)));
   }
   function abrir() {
     aberto = true; desenhar(); el.classList.add('aberto'); btn.setAttribute('aria-expanded', 'true'); setTimeout(() => { document.addEventListener('click', fora); document.addEventListener('keydown', tecla); }, 0);

@@ -18,6 +18,7 @@ build.mjs    gera a pasta docs/ a partir de Contas/
    (planilha mais leve, cache mais rápido, entrar com menos idas ao servidor).
    Na V1.5 há 2 arquivos **novos**: `16_Controle.js` e o HTML `JS_Controle` (busca, vencimentos, categorias, previsão e teto do mês,
    fechar o mês, desfazer, modo discreto). Veja `ALTERACOES_V1.5.md`.
+   A V1.6 não tem arquivos novos (fatura sem repetidos, apagar notificações, mês vira no dia 5 — ou antes, assim que o mês anterior é fechado, desde a V1.6.1). Veja `ALTERACOES_V1.6.md`.
 2. Rode `diagnostico()` uma vez no editor e aceite a autorização nova (a V1.3 confere o ícone da aba pela internet).
    O ícone da aba é publicado sozinho na primeira abertura — não precisa mais rodar `criarIcone()`.
 3. **Implantar › Gerenciar implantações › ✏️ editar › Versão: Nova versão › Implantar.**

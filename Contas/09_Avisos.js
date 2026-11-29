@@ -136,6 +136,17 @@ var AV = (function () {
    *  • categorias acima de 80% do limite no mês atual;
    *  • acerto pendente do mês que passou (e do atual, nos 2 últimos dias do mês).
    */
+  /** V1.6: identidade de um aviso (sem o texto, que muda a cada dia: "vence em 2 dias", "vence amanhã"…). */
+  function chaveAviso(x) { var q = x.query || {}; return [x.tipo, x.rota, q.cartao || '', q.mes || String(x.data || '').slice(0, 7), x.titulo].join('|').slice(0, 200); }   // (limites e teto: valem para o mês do aviso)
+  function dispensados(email) { try { var o = JSON.parse(D.config('avisos_ocultos|' + email, '{}') || '{}'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } }
+  /** Dispensa um aviso por até 30 dias (volta antes se mudar de tipo — ex.: de "vence em breve" para "atrasada"). */
+  function dispensar(email, chaves) {
+    chaves = (Array.isArray(chaves) ? chaves : [chaves]).map(function (k) { return String(k || '').slice(0, 200); }).filter(Boolean).slice(0, 50); if (!chaves.length) throw erro_(400, 'Pedido inválido.');
+    var o = dispensados(email), hoje = D.hojeISO(); Object.keys(o).forEach(function (k) { if (o[k] < hoje) delete o[k]; });
+    chaves.forEach(function (k) { o[k] = somarDias(hoje, 30); }); var ks = Object.keys(o); if (ks.length > 150) ks.sort(function (a, b) { return ORD_TXT_(o[a], o[b]); }).slice(0, ks.length - 150).forEach(function (k) { delete o[k]; });
+    D.definirConfig('avisos_ocultos|' + email, JSON.stringify(o)); return { ok: true };
+  }
+  function voltarDispensados(email) { D.definirConfig('avisos_ocultos|' + email, ''); return { ok: true }; }
   function itensApp(email, hojeOpc) {
     var hoje = hojeOpc || D.hojeISO(), ate = somarDias(hoje, 3), desde = somarDias(hoje, -10), mes = hoje.slice(0, 7), out = [];
     [U.somarMeses(mes, -1), mes, U.somarMeses(mes, 1)].forEach(function (m) {
@@ -170,11 +181,22 @@ var AV = (function () {
       out.push({ tipo: 'acerto', nivel: ac.pendente.devedor.email === email ? 'alto' : 'medio', rota: 'acerto', query: { mes: m }, titulo: 'Acerto de ' + U.rotuloMes(m), texto: frasePendente(ac.pendente, email) + '.', data: m + '-01' });
     });
     var ordem = { alto: 0, medio: 1 };
+    // V1.6: do dia 1 ao 5, lembra de fechar o mês anterior (se ainda estiver aberto e tiver movimento)
+    var mAnt = U.somarMeses(mes, -1);
+    if (Number(hoje.slice(8, 10)) <= APP.DIA_VIRADA && !FECH.info(mAnt) && (R.indice()[mAnt] || []).some(function (it) { return it.pagador === email || it.divisao !== 'INDIVIDUAL'; })) {
+      var acA = R.acerto(mAnt), falta = acA.pendente ? ' Ainda falta acertar ' + brl(acA.pendente.valor) + '.' : '';
+      out.push({ tipo: 'fechamento', nivel: Number(hoje.slice(8, 10)) === APP.DIA_VIRADA ? 'alto' : 'medio', rota: 'acerto', query: { mes: mAnt }, titulo: 'Feche ' + U.rotuloMes(mAnt) + ' até o dia ' + APP.DIA_VIRADA,
+        texto: 'Ao fechar (ou depois do dia ' + APP.DIA_VIRADA + ') o app passa a mostrar ' + U.rotuloMes(mes) + '; depois do dia ' + APP.DIA_VIRADA + ' o prazo para fechar termina.' + falta, data: U.prazoFechar(mAnt) });
+    }
+    // V1.6: avisos dispensados (some até a situação mudar: outro tipo, outra conta ou outro mês)
+    var ocultos = dispensados(email), hojeD = hoje;
+    out.forEach(function (x) { x.chave = chaveAviso(x); });
+    out = out.filter(function (x) { var ate = ocultos[x.chave]; return !(ate && ate >= hojeD); });
     out.sort(function (a, b) { return ordem[a.nivel] - ordem[b.nivel] || ORD_TXT_(a.data, b.data); });
     var selos = {}; out.forEach(function (x) { selos[x.rota] = (selos[x.rota] || 0) + 1; });
     return { itens: out, selos: selos, hoje: hoje };
   }
-  return { itensApp: itensApp, prefs: prefs, salvarPrefs: salvarPrefs, acionadorAtivo: acionadorAtivo, rodar: rodar, teste: teste, lembretesDe: lembretesDe, resumoMensal: resumoMensal };
+  return { dispensar: dispensar, voltarDispensados: voltarDispensados, itensApp: itensApp, prefs: prefs, salvarPrefs: salvarPrefs, acionadorAtivo: acionadorAtivo, rodar: rodar, teste: teste, lembretesDe: lembretesDe, resumoMensal: resumoMensal };
 })();
 
 /** Acionador diário (criado pelo instalar()/criarAcionadorAvisos()). Não chame pelo app. */

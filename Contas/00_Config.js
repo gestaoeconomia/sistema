@@ -8,7 +8,8 @@
  *  • Funções administrativas (instalar, redefinirSenha etc.) só rodam pelo editor do Apps Script (conta proprietária).
  *  • Valores em dinheiro são calculados em CENTAVOS (inteiros) e gravados na planilha com 2 casas decimais.
  */
-var APP = { TZ: 'America/Recife', TITULO: 'Gestão Financeira', VERSAO: 'V1.5 - 20/11/2026', MAX_USUARIOS: 2 };
+var APP = { TZ: 'America/Recife', TITULO: 'Gestão Financeira', VERSAO: 'V1.6.1 - 29/11/2026', MAX_USUARIOS: 2,
+  DIA_VIRADA: 5 };   // V1.6: até o dia 5 o app mostra o mês anterior (e ele ainda pode ser fechado); do dia 6 em diante, o mês corrente
 
 /** V1.2 (do SIG V6.3): comparação de textos em português com um Intl.Collator criado UMA vez — mesmo resultado de
  *  a.localeCompare(b, 'pt-BR'), bem mais rápido em ordenações grandes (localeCompare com idioma monta o comparador a cada chamada). */
@@ -58,6 +59,15 @@ var U = (function () {
   function difMeses(de, ate) { return (Number(ate.slice(0, 4)) - Number(de.slice(0, 4))) * 12 + Number(ate.slice(5, 7)) - Number(de.slice(5, 7)); }
   function rotuloMes(mes) { return mesValido(mes) ? MESES[Number(mes.slice(5, 7)) - 1] + ' de ' + mes.slice(0, 4) : ''; }
   function mesAtual() { return D.hojeISO().slice(0, 7); }
+  /** V1.6: mês que as telas abrem por padrão — até o dia DIA_VIRADA, o mês anterior (ainda em acerto); depois, o mês corrente.
+   *  V1.6.1: se o mês anterior já foi fechado antes do dia DIA_VIRADA, passa direto para o mês corrente. */
+  function mesReferencia(hojeOpc) {
+    var h = hojeOpc || D.hojeISO(), m = h.slice(0, 7); if (Number(h.slice(8, 10)) > APP.DIA_VIRADA) return m;
+    var ant = somarMeses(m, -1); try { if (typeof FECH !== 'undefined' && FECH.info(ant)) return m; } catch (e) {}
+    return ant;
+  }
+  /** V1.6: último dia para fechar o mês (dia DIA_VIRADA do mês seguinte), AAAA-MM-DD. */
+  function prazoFechar(mes) { return somarMeses(mes, 1) + '-' + pad(APP.DIA_VIRADA); }
   /** Valor em reais (número ou texto "1.234,56") → centavos inteiros. NaN se inválido. */
   function centavos(v) {
     if (typeof v === 'number') return isFinite(v) ? Math.round(v * 100) : NaN;
@@ -67,7 +77,7 @@ var U = (function () {
   }
   function reais(c) { return Math.round(c) / 100; }
   function texto(v, max) { return String(v == null ? '' : v).trim().replace(/\s+/g, ' ').slice(0, max || 120); }
-  return { MESES: MESES, pad: pad, mesValido: mesValido, dataValida: dataValida, motivoData: motivoData, mesPossivel: mesPossivel, motivoMes: motivoMes, somarMeses: somarMeses, difMeses: difMeses, rotuloMes: rotuloMes, mesAtual: mesAtual, centavos: centavos, reais: reais, texto: texto };
+  return { mesReferencia: mesReferencia, prazoFechar: prazoFechar, MESES: MESES, pad: pad, mesValido: mesValido, dataValida: dataValida, motivoData: motivoData, mesPossivel: mesPossivel, motivoMes: motivoMes, somarMeses: somarMeses, difMeses: difMeses, rotuloMes: rotuloMes, mesAtual: mesAtual, centavos: centavos, reais: reais, texto: texto };
 })();
 
 /**
