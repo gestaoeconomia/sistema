@@ -23,7 +23,13 @@ var FECH = (function () {
   var PREF = 'fechado|';
   function info(mes) {
     var v = D.config(PREF + mes, ''); if (!v) return null;
-    try { var o = JSON.parse(v); return o && o.por ? { mes: mes, por: o.por, por_nome: P.nomeDe(o.por), em: o.em, restante: o.restante || 0 } : null; } catch (e) { return null; }
+    try { var o = JSON.parse(v); return o && o.por && !o.reaberto ? { mes: mes, por: o.por, por_nome: P.nomeDe(o.por), em: o.em, restante: o.restante || 0 } : null; } catch (e) { return null; }
+  }
+  /** V1.8: momento (ISO) do PRIMEIRO fechamento do mês — vale mesmo se ele foi reaberto depois. Pix/débito dos dias 1–5 do mês seguinte
+   *  feitos antes disso contam no mês; os feitos depois, no mês seguinte. null = o mês nunca foi fechado. */
+  function corte(mes) {
+    var v = D.config(PREF + mes, ''); if (!v) return null;
+    try { var o = JSON.parse(v); return o ? (o.corte || o.em || null) : null; } catch (e) { return null; }
   }
   function fechados() {
     var out = []; D.todos('config').forEach(function (c) { var k = String(c.chave || ''); if (k.indexOf(PREF) === 0 && c.valor && U.mesValido(k.slice(PREF.length)) && info(k.slice(PREF.length))) out.push(k.slice(PREF.length)); });
@@ -46,21 +52,24 @@ var FECH = (function () {
   function fechar(mes, perfil) {
     if (!U.mesValido(mes)) throw erro_(400, 'Mês inválido.');
     if (mes > U.mesAtual()) throw erro_(400, 'Só dá para fechar um mês que já começou.');
+    // V1.6: o mês pode ser fechado até o dia 5 do mês seguinte
+    if (D.hojeISO() > U.prazoFechar(mes)) throw erro_(400, 'O prazo para fechar ' + U.rotuloMes(mes) + ' terminou em ' + U.prazoFechar(mes).split('-').reverse().join('/') + ' (cada mês pode ser fechado até o dia ' + APP.DIA_VIRADA + ' do mês seguinte).');
     if (info(mes)) throw erro_(409, 'Este mês já está fechado.');
     var ac = R.acerto(mes);
-    D.definirConfig(PREF + mes, JSON.stringify({ por: perfil.email, em: D.agoraISO(), restante: ac.restante_abs || 0 }));
+    var agora = D.agoraISO(); D.definirConfig(PREF + mes, JSON.stringify({ por: perfil.email, em: agora, corte: corte(mes) || agora, restante: ac.restante_abs || 0 }));
     D.auditar(perfil.email, 'Fechou o mês', 'acertos', mes, { restante: ac.restante_abs || 0 });
     NT.avisar(perfil.email, 'fechamento', P.primeiroNome(perfil.nome) + ' fechou ' + U.rotuloMes(mes), 'Os lançamentos que entram no acerto desse mês ficam travados até alguém reabrir.', 'acerto', { mes: mes }, mes);
     return info(mes);
   }
   function reabrir(mes, perfil) {
     if (!info(mes)) throw erro_(409, 'Este mês não está fechado.');
-    D.definirConfig(PREF + mes, '');
+    D.definirConfig(PREF + mes, JSON.stringify({ reaberto: 1, corte: corte(mes) }));   // V1.8: guarda quando foi fechado pela 1ª vez (o pix dos dias 1–5 não muda de mês)
     D.auditar(perfil.email, 'Reabriu o mês', 'acertos', mes, null);
     NT.avisar(perfil.email, 'fechamento', P.primeiroNome(perfil.nome) + ' reabriu ' + U.rotuloMes(mes), 'Os lançamentos desse mês voltaram a poder ser alterados.', 'acerto', { mes: mes }, mes);
     return { ok: true };
   }
-  return { info: info, fechados: fechados, exigirAbertos: exigirAbertos, exigirFaixa: exigirFaixa, mesesCompra: mesesCompra, fechar: fechar, reabrir: reabrir };
+  function podeFechar(mes) { return U.mesValido(mes) && mes <= U.mesAtual() && D.hojeISO() <= U.prazoFechar(mes); }
+  return { corte: corte, podeFechar: podeFechar, info: info, fechados: fechados, exigirAbertos: exigirAbertos, exigirFaixa: exigirFaixa, mesesCompra: mesesCompra, fechar: fechar, reabrir: reabrir };
 })();
 
 // ================================================================ DESFAZER EXCLUSÃO (15 min)
@@ -74,16 +83,42 @@ var DESF = (function () {
     try { CacheService.getScriptCache().put('desf_' + tk, JSON.stringify({ tab: tab, reg: o, quem: perfil.email }), PRAZO); } catch (e) { return null; }
     return tk;
   }
+  /** V1.7: guarda vários registros (de uma ou mais tabelas) para desfazer de uma vez. Muito grande para o cache → sem "Desfazer". */
+  function guardarLote(itens, perfil, mensagem, voltaFechados) {
+    var tk = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '').slice(0, 8);
+    var lote = itens.map(function (x) { var o = {}; Object.keys(x.reg).forEach(function (k) { if (k !== '_r') o[k] = x.reg[k]; }); return { tab: x.tab, reg: o }; });
+    var txt = JSON.stringify({ tab: 'lote', lote: lote, quem: perfil.email, msg: mensagem || 'Restaurado.', vf: voltaFechados ? 1 : 0 }); if (txt.length > 95000) return null;
+    try { CacheService.getScriptCache().put('desf_' + tk, txt, PRAZO); } catch (e) { return null; }
+    return tk;
+  }
+  var ORDEM_LOTE = ['cartoes', 'compras', 'recorrentes', 'faturas', 'pagamentos'];
+  function desfazerLote(d, tk, c, perfil) {
+    if (d.quem !== perfil.email) throw erro_(403, 'Só quem excluiu pode desfazer.');
+    var porTab = {}; d.lote.forEach(function (x) { (porTab[x.tab] = porTab[x.tab] || []).push(x.reg); });
+    var fora = {}; (porTab.cartoes || []).forEach(function (r) { fora[r.id] = 1; });
+    var tabs = Object.keys(porTab).sort(function (a, b) { return ORDEM_LOTE.indexOf(a) - ORDEM_LOTE.indexOf(b); });
+    tabs.forEach(function (t) { var idc = D.ESQ[t].nomes[0]; porTab[t] = porTab[t].filter(function (r) { return !D.porId(t, r[idc]); }); });
+    if (!tabs.some(function (t) { return porTab[t].length; })) { c.remove('desf_' + tk); throw erro_(409, 'Isto já foi restaurado.'); }
+    // vf: a exclusão já tinha sido confirmada passando por meses fechados — desfazer só devolve os números de antes
+    (porTab.compras || []).forEach(function (r) { if (!fora[r.cartao_id] && !D.porId('cartoes', r.cartao_id)) throw erro_(409, 'O cartão de "' + r.descricao + '" foi excluído.'); if (!d.vf) conferirMeses('compras', r); });
+    if (!d.vf) (porTab.recorrentes || []).forEach(function (r) { conferirMeses('recorrentes', r); });
+    tabs.forEach(function (t) { if (porTab[t].length) D.inserirVarios(t, porTab[t]); });
+    c.remove('desf_' + tk);
+    var cps = porTab.compras || []; if (cps.length) NT.lote(perfil, 'compra', cps, 'exclusão desfeita', '');
+    D.auditar(perfil.email, 'Desfez a exclusão (várias)', tabs.join(','), '', { registros: d.lote.length });
+    return { ok: true, tabela: 'lote', n: d.lote.length, mensagem: d.msg || 'Restaurado.' };
+  }
   function conferirMeses(tab, r) {
     var oq = 'Desfazer a exclusão';
     if (tab === 'compras') FECH.exigirAbertos(FECH.mesesCompra(r), oq);
-    else if (tab === 'gastos') FECH.exigirAbertos([String(r.data).slice(0, 7)], oq);
+    else if (tab === 'gastos') FECH.exigirAbertos([R.mesDoGasto(r)], oq);
     else if (tab === 'recorrentes' || tab === 'rendas') FECH.exigirFaixa(String(r.inicio).slice(0, 7), String(r.fim || '').slice(0, 7), oq);
     else if (tab === 'acertos') FECH.exigirAbertos([String(r.mes).slice(0, 7)], oq);
   }
   function desfazer(tk, perfil) {
     tk = String(tk || ''); if (!/^[a-f0-9]{40}$/.test(tk)) throw erro_(400, 'Pedido inválido.');
     var c = CacheService.getScriptCache(), d = null; try { d = JSON.parse(c.get('desf_' + tk) || 'null'); } catch (e) { d = null; }
+    if (d && d.tab === 'lote' && Array.isArray(d.lote)) return desfazerLote(d, tk, c, perfil);
     if (!d || !TABS[d.tab]) throw erro_(410, 'O prazo para desfazer acabou (15 minutos).');
     if (d.quem !== perfil.email) throw erro_(403, 'Só quem excluiu pode desfazer.');
     var r = d.reg, idc = D.ESQ[d.tab].nomes[0];
@@ -97,7 +132,7 @@ var DESF = (function () {
     D.auditar(perfil.email, 'Desfez a exclusão (' + TABS[d.tab] + ')', d.tab, r[idc], null);
     return { ok: true, tabela: d.tab, id: r[idc], oque: TABS[d.tab], mensagem: VOLTOU[d.tab] };
   }
-  return { guardar: guardar, desfazer: desfazer };
+  return { guardar: guardar, guardarLote: guardarLote, desfazer: desfazer };
 })();
 
 // ================================================================ CATEGORIAS: sugestão e organização
@@ -212,7 +247,7 @@ var BUSCA = (function () {
     if (!tipo || tipo === 'PIX') D.todos('gastos').forEach(function (x) {
       if (!R.visivel(x.pago_por, x.divisao, ve) || !dentro(x.data) || (cat && normCat_(x.categoria) !== cat)) return;
       var c = U.centavos(x.valor); if (isNaN(c) || !bate([x.descricao, x.categoria, x.obs].join(' '), c)) return;
-      out.push({ tipo: 'PIX', id: x.id, data: x.data, descricao: x.descricao, categoria: x.categoria || '', onde: { PIX: 'Pix', DEBITO: 'Débito', DINHEIRO: 'Dinheiro' }[x.forma] || x.forma, detalhe: '', pagador: x.pago_por, divisao: x.divisao, valor: U.reais(c), minha_parte: U.reais(R.minhaParte({ c: c, pagador: x.pago_por, divisao: x.divisao }, ve)), mes: String(x.data).slice(0, 7) });
+      out.push({ tipo: 'PIX', id: x.id, data: x.data, descricao: x.descricao, categoria: x.categoria || '', onde: { PIX: 'Pix', DEBITO: 'Débito', DINHEIRO: 'Dinheiro' }[x.forma] || x.forma, detalhe: '', pagador: x.pago_por, divisao: x.divisao, valor: U.reais(c), minha_parte: U.reais(R.minhaParte({ c: c, pagador: x.pago_por, divisao: x.divisao }, ve)), mes: R.mesDoGasto(x) });
     });
     if (!tipo || tipo === 'FIXO') D.todos('recorrentes').forEach(function (x) {
       if (!R.visivel(x.dono, x.divisao, ve) || (cat && normCat_(x.categoria) !== cat)) return;

@@ -2,7 +2,7 @@
 const __m_main = (() => {
 const { h, ico, limpar, qs, iniciais, primeiroNome, modoDiscreto, definirDiscreto } = __m_util;
 const { GET, POST, estado, definirAoExpirar, carregarDominios, definirSessao, lerSessao, lerManter, definirManter, retomarSilencioso } = __m_api;
-const { toast, campo } = __m_ui;
+const { toast, campo, confirmar } = __m_ui;
 const ROTAS = {
   resumo: { titulo: 'Início', icone: 'home', grupo: 'Visão geral', cor: '#0E4D5B', mod: () => __m_pages_resumo },
   acerto: { titulo: 'Acerto do mês', icone: 'balanca', grupo: 'Visão geral', cor: '#5E5CE6', mod: () => __m_pages_acerto },
@@ -188,15 +188,24 @@ function montarSino() {
     const nov = dados.novidades || [], n = dados.itens.length;
     limpar(lista);
     // V1.3: novidades do(a) parceiro(a) — compras e pix/débito divididos lançados, alterados ou excluídos
+    // V1.6: cada linha tem um "×" — novidades são apagadas; avisos são dispensados (voltam se a situação mudar)
+    const xis = (titulo, acao) => h('button', { type: 'button', class: 'sino-x', title: titulo, 'aria-label': titulo, onclick: async ev => { ev.stopPropagation(); try { await acao(); } catch (e) { toast(e.message, true); } } }, ico('x'));
     if (nov.length) {
-      lista.append(h('div', { class: 'sino-cab' }, h('b', {}, 'Novidades' + (estado.perfil && estado.perfil.parceiro ? ' de ' + estado.perfil.parceiro.apelido : '')), h('span', { class: 'dica' }, dados.nao_lidas ? dados.nao_lidas + (dados.nao_lidas === 1 ? ' nova' : ' novas') : '')));
-      nov.slice(0, 15).forEach(x => lista.append(h('button', { type: 'button', class: 'sino-item novidade' + (x.lida ? ' lida' : ''), onclick: () => irPara(x) },
-        h('span', { class: 'sino-ponto' }), h('span', {}, h('b', {}, x.titulo), h('span', { class: 'dica' }, x.texto), h('span', { class: 'sino-quando' }, quando(x.criado_em))))));
+      lista.append(h('div', { class: 'sino-cab' }, h('b', {}, 'Novidades' + (estado.perfil && estado.perfil.parceiro ? ' de ' + estado.perfil.parceiro.apelido : '')),
+        h('span', { class: 'dica' }, dados.nao_lidas ? dados.nao_lidas + (dados.nao_lidas === 1 ? ' nova' : ' novas') : ''),
+        h('button', { type: 'button', class: 'sino-limpar', onclick: async ev => { ev.stopPropagation(); if (!(await confirmar('Apagar todas as novidades?', 'As novidades somem do sino para você (os lançamentos não mudam). Não dá para desfazer.', 'Apagar todas'))) return;
+          try { const r = await POST('/api/notificacoes/apagar', { todas: true }); dados.novidades = []; dados.nao_lidas = r.nao_lidas; pintar(); desenhar(); toast(r.apagadas + ' novidade(s) apagada(s).'); } catch (e) { toast(e.message, true); } } }, 'Apagar todas')));
+      nov.slice(0, 15).forEach(x => lista.append(h('div', { class: 'sino-linha' }, h('button', { type: 'button', class: 'sino-item novidade' + (x.lida ? ' lida' : ''), onclick: () => irPara(x) },
+        h('span', { class: 'sino-ponto' }), h('span', {}, h('b', {}, x.titulo), h('span', { class: 'dica' }, x.texto), h('span', { class: 'sino-quando' }, quando(x.criado_em)))),
+        xis('Apagar esta novidade', async () => { const r = await POST('/api/notificacoes/apagar', { ids: [x.id] }); dados.novidades = dados.novidades.filter(y => y.id !== x.id); dados.nao_lidas = r.nao_lidas; pintar(); desenhar(); }))));
     }
-    lista.append(h('div', { class: 'sino-cab' + (nov.length ? ' sep' : '') }, h('b', {}, 'Avisos'), h('span', { class: 'dica' }, n ? n + (n === 1 ? ' aviso' : ' avisos') : '')));
+    lista.append(h('div', { class: 'sino-cab' + (nov.length ? ' sep' : '') }, h('b', {}, 'Avisos'), h('span', { class: 'dica' }, n ? n + (n === 1 ? ' aviso' : ' avisos') : ''),
+      n > 1 ? h('button', { type: 'button', class: 'sino-limpar', onclick: async ev => { ev.stopPropagation();
+        try { await POST('/api/avisos/dispensar', { chaves: dados.itens.map(x => x.chave) }); dados.itens = []; dados.selos = {}; mostrar(dados); toast('Avisos dispensados. Voltam se a situação mudar.'); } catch (e) { toast(e.message, true); } } }, 'Dispensar todos') : null));
     if (!n) { lista.append(h('p', { class: 'dica', style: { padding: '6px 14px 14px', margin: 0 } }, 'Tudo em dia: nenhuma fatura vencendo, nenhum limite estourado e nenhum acerto pendente.')); return; }
-    dados.itens.forEach(x => lista.append(h('button', { type: 'button', class: 'sino-item ' + x.tipo + ' ' + x.nivel, onclick: () => irPara(x) },
-      h('span', { class: 'sino-ponto' }), h('span', {}, h('b', {}, x.titulo), h('span', { class: 'dica' }, x.texto)))));
+    dados.itens.forEach(x => lista.append(h('div', { class: 'sino-linha' }, h('button', { type: 'button', class: 'sino-item ' + x.tipo + ' ' + x.nivel, onclick: () => irPara(x) },
+      h('span', { class: 'sino-ponto' }), h('span', {}, h('b', {}, x.titulo), h('span', { class: 'dica' }, x.texto))),
+      x.chave ? xis('Dispensar este aviso (volta se a situação mudar)', async () => { await POST('/api/avisos/dispensar', { chave: x.chave }); dados.itens = dados.itens.filter(y => y !== x); dados.selos = {}; dados.itens.forEach(y => { dados.selos[y.rota] = (dados.selos[y.rota] || 0) + 1; }); mostrar(dados); }) : null)));
   }
   function abrir() {
     aberto = true; desenhar(); el.classList.add('aberto'); btn.setAttribute('aria-expanded', 'true'); setTimeout(() => { document.addEventListener('click', fora); document.addEventListener('keydown', tecla); }, 0);

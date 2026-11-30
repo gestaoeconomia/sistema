@@ -1,7 +1,7 @@
 /** Rotas da API (cada rota_ registra método, caminho, opções e função). A infraestrutura (doGet, api, rota_) está em 01_Web.js. */
 function limpo_(o) { var r = {}; Object.keys(o).forEach(function (k) { if (k !== '_r') r[k] = o[k]; }); return r; }
 function copia_(o) { var r = {}; Object.keys(o).forEach(function (k) { r[k] = o[k]; }); return r; }
-function mesQuery_(q) { return U.mesValido(q.mes) ? q.mes : U.mesAtual(); }
+function mesQuery_(q) { return U.mesValido(q.mes) ? q.mes : U.mesReferencia(); }   // V1.6: sem mês escolhido, vale o mês de referência (até o dia 5, o anterior)
 function exigirDono_(dono, perfil, msg) { if (dono !== perfil.email) throw erro_(403, msg || 'Só quem lançou pode alterar ou excluir este registro.'); }
 /**
  * PRIVACIDADE: cada um vê tudo o que é seu; do outro, só o que é dividido ou "todo do outro" (o que entra no acerto).
@@ -37,7 +37,7 @@ function dominios_(email) {
     usuarios: P.ativos().map(function (u) { return { email: u.email, nome: u.nome, apelido: P.primeiroNome(u.nome) }; }),
     cartoes: D.todos('cartoes').map(function (x) { var o = limpo_(x); o.rotulo = R.nomeCartao(x); o.titular_nome = P.nomeDe(x.titular); return o; })
       .sort(function (a, b) { return b.ativo - a.ativo || ORD_PT_(a.rotulo, b.rotulo); }),
-    categorias: R.categorias(), hoje: D.hojeISO(), mes_atual: U.mesAtual(),
+    categorias: R.categorias(), hoje: D.hojeISO(), mes_atual: U.mesAtual(), mes_referencia: U.mesReferencia(), dia_virada: APP.DIA_VIRADA,
     sugestoes: email ? CATS.sugestoes(email) : { f: {}, p: {} }   // V1.5: categoria sugerida pela descrição (só do que a pessoa pode ver)
   };
 }
@@ -46,7 +46,7 @@ rota_('GET', '/api/dominios', {}, function (c) { return dominios_(c.perfil.email
 // ---------- resumo (início) ----------
 rota_('GET', '/api/resumo', {}, function (c) {
   var ve = c.perfil.email, mes = mesQuery_(c.query), ac = R.acerto(mes), fat = R.faturasDoMes(mes, ve);
-  var pix = D.todos('gastos').filter(function (g) { return String(g.data).slice(0, 7) === mes && g.pago_por === ve; }).concat(R.gastosFixosDoMes(mes, ve).filter(function (g) { return g.pago_por === ve; }))
+  var pix = D.todos('gastos').filter(function (g) { return R.mesDoGasto(g) === mes && g.pago_por === ve; }).concat(R.gastosFixosDoMes(mes, ve).filter(function (g) { return g.pago_por === ve; }))
     .reduce(function (s, g) { return s + U.centavos(g.valor); }, 0);
   var cart = fat.filter(function (f) { return f.titular === ve; }); // só você: as faturas do outro são dele
   var pessoas = [{ email: ve, nome: c.perfil.nome, faturas: cart, total_faturas: U.reais(cart.reduce(function (s, f) { return s + U.centavos(f.total); }, 0)), total_pix: U.reais(pix) }];
@@ -67,8 +67,38 @@ rota_('PUT', '/api/cartoes/(CAR-\\d+)', {}, function (c, id) {
   var v = R.validarCartao(c.body, at), novo = copia_(at); Object.keys(v).forEach(function (k) { novo[k] = v[k]; });
   D.atualizar('cartoes', novo); D.auditar(c.perfil.email, 'Alterou cartão', 'cartoes', id, v); return limpo_(novo);
 });
+/** V1.7: o que sai junto com o cartão (compras, gastos fixos, marcações de fatura paga) e quais meses fechados isso mexe. */
+function vinculosCartao_(id) {
+  var cps = D.todos('compras').filter(function (x) { return x.cartao_id === id; }), recs = D.todos('recorrentes').filter(function (x) { return x.cartao_id === id; });
+  var idsRec = {}; recs.forEach(function (r) { idsRec[r.id] = 1; });
+  var fats = D.todos('faturas').filter(function (x) { return x.cartao_id === id; }), pags = D.todos('pagamentos').filter(function (x) { return idsRec[x.recorrente_id]; });
+  var fech = FECH.fechados(), afet = {};
+  cps.forEach(function (cp) { FECH.mesesCompra(cp).forEach(function (m) { if (fech.indexOf(m) >= 0) afet[m] = 1; }); });
+  recs.forEach(function (r) { var ini = String(r.inicio || '').slice(0, 7), fim = String(r.fim || '').slice(0, 7); fech.forEach(function (m) { if (m >= ini && (!U.mesValido(fim) || m <= fim)) afet[m] = 1; }); });
+  return { compras: cps, recorrentes: recs, faturas: fats, pagamentos: pags, fechados: Object.keys(afet).sort() };
+}
+rota_('GET', '/api/cartoes/(CAR-\\d+)/vinculos', {}, function (c, id) {
+  var at = D.porId('cartoes', id); if (!at) throw erro_(404, 'Cartão não encontrado.'); exigirDono_(at.titular, c.perfil, 'Só o titular exclui o cartão.');
+  var v = vinculosCartao_(id), soma = 0, div = 0;
+  v.compras.forEach(function (cp) { soma += U.centavos(cp.valor_total); if (cp.divisao !== 'INDIVIDUAL') div++; });
+  return { cartao: R.nomeCartao(at), compras: v.compras.length, compras_divididas: div, valor_compras: U.reais(soma), fixos: v.recorrentes.length,
+    fixos_nomes: v.recorrentes.slice(0, 5).map(function (r) { return r.descricao; }), meses_fechados: v.fechados, rotulos_fechados: v.fechados.map(U.rotuloMes) };
+});
 rota_('DELETE', '/api/cartoes/(CAR-\\d+)', {}, function (c, id) {
   var at = D.porId('cartoes', id); if (!at) throw erro_(404, 'Cartão não encontrado.'); exigirDono_(at.titular, c.perfil, 'Só o titular exclui o cartão.');
+  if (c.query.modo === 'tudo') {   // V1.7: exclui o cartão com tudo o que é dele (o app pede confirmação antes)
+    var v = vinculosCartao_(id);
+    if (v.fechados.length && c.query.fechados !== '1') throw erro_(409, 'Excluir este cartão mexe em ' + (v.fechados.length === 1 ? 'um mês fechado (' : 'meses fechados (') + v.fechados.map(U.rotuloMes).join(', ') + '). Confirme de novo para excluir mesmo assim.');
+    var guardar = [{ tab: 'cartoes', reg: at }];
+    ['compras', 'recorrentes', 'faturas', 'pagamentos'].forEach(function (t) { v[t].forEach(function (r) { guardar.push({ tab: t, reg: r }); }); });
+    D.excluirVarios('pagamentos', v.pagamentos); D.excluirVarios('faturas', v.faturas); D.excluirVarios('recorrentes', v.recorrentes); D.excluirVarios('compras', v.compras);
+    D.excluir('cartoes', at);
+    NT.excluiuVarias(c.perfil, v.compras, 'junto com o cartão ' + R.nomeCartao(at));
+    D.auditar(c.perfil.email, 'Excluiu cartão com tudo', 'cartoes', id, { cartao: limpo_(at), compras: v.compras.length, gastos_fixos: v.recorrentes.length, meses_fechados: v.fechados });
+    var tk = DESF.guardarLote(guardar, c.perfil, 'Cartão restaurado com as compras e gastos fixos.', v.fechados.length > 0);
+    return { ok: true, excluido: true, compras: v.compras.length, fixos: v.recorrentes.length, desfazer: tk,
+      mensagem: 'Cartão excluído' + (v.compras.length || v.recorrentes.length ? ' com ' + [v.compras.length ? v.compras.length + ' compra(s)' : '', v.recorrentes.length ? v.recorrentes.length + ' gasto(s) fixo(s)' : ''].filter(String).join(' e ') : '') + '.' };
+  }
   if (D.todos('compras').some(function (x) { return x.cartao_id === id; }) || D.todos('recorrentes').some(function (x) { return x.cartao_id === id; })) {
     var novo = copia_(at); novo.ativo = 0; D.atualizar('cartoes', novo); D.auditar(c.perfil.email, 'Desativou cartão', 'cartoes', id, null);
     return { ok: true, desativado: true, mensagem: 'O cartão tem compras ou gastos fixos: foi desativado (o histórico das faturas continua). Encerre os gastos fixos dele em "Gastos fixos".' };
@@ -149,6 +179,11 @@ rota_('GET', '/api/terceiros', {}, function (c) {
 });
 rota_('POST', '/api/compras/lote', {}, function (c) {
   var lista = R.validarLote(c.body, c.perfil), agora = D.agoraISO(); // valida tudo antes de gravar: ou entram todos, ou nenhum
+  // V1.6: o que já está na fatura (lançado antes, à mão ou de outro PDF, ou gasto fixo do cartão) não sobe de novo
+  var rep = c.body.pular_repetidos === false ? {} : IMP.repetidos(c.body.cartao_id, String(c.body.fatura || '').slice(0, 7), c.body.itens), pulados = [];
+  Object.keys(rep).forEach(function (i) { var it = c.body.itens[i]; pulados.push({ linha: Number(i) + 1, descricao: U.texto(it.descricao, 80), valor: U.reais(U.centavos(it.valor_parcela)), motivo: rep[i].motivo, id: rep[i].id }); });
+  lista = lista.filter(function (v, i) { return !rep[i]; });
+  if (!lista.length) return { ok: true, n: 0, ids: [], valor_na_fatura: 0, pulados: pulados };
   var mesesL = []; lista.forEach(function (v) { FECH.mesesCompra(v).forEach(function (m) { if (mesesL.indexOf(m) < 0) mesesL.push(m); }); }); FECH.exigirAbertos(mesesL, 'Estes lançamentos');
   var ids = D.reservarIds('CMP', lista.length, 6);   // V1.4 (do SIG V6.9): todos os IDs numa reserva só
   lista.forEach(function (v, i) { v.id = ids[i]; v.criado_por = c.perfil.email; v.criado_em = agora; });
@@ -156,7 +191,7 @@ rota_('POST', '/api/compras/lote', {}, function (c) {
   var carL = D.porId('cartoes', c.body.cartao_id); NT.lote(c.perfil, 'compra', lista, carL ? 'fatura de ' + U.rotuloMes(String(c.body.fatura || '').slice(0, 7)) + ' do ' + R.nomeCartao(carL) : '', String(c.body.fatura || '').slice(0, 7));
   var total = lista.reduce(function (s, v) { return s + U.centavos(v.valor_total) / v.parcelas; }, 0);
   D.auditar(c.perfil.email, 'Lançou ' + lista.length + ' itens no cartão', 'compras', lista.map(function (v) { return v.id; }).join(','), { fatura: c.body.fatura, cartao: c.body.cartao_id });
-  return { ok: true, n: lista.length, ids: lista.map(function (v) { return v.id; }), valor_na_fatura: U.reais(Math.round(total)) };
+  return { ok: true, n: lista.length, ids: lista.map(function (v) { return v.id; }), valor_na_fatura: U.reais(Math.round(total)), pulados: pulados };
 });
 rota_('PUT', '/api/compras/(CMP-\\d+)', {}, function (c, id) {
   var at = D.porId('compras', id); if (!at) throw erro_(404, 'Compra não encontrada.');
@@ -174,33 +209,47 @@ rota_('DELETE', '/api/compras/(CMP-\\d+)', {}, function (c, id) {
   D.excluir('compras', at); NT.compra(c.perfil, 'excluiu', null, at); D.auditar(c.perfil.email, 'Excluiu compra no cartão', 'compras', id, limpo_(at)); return { ok: true, desfazer: DESF.guardar('compras', at, c.perfil) };
 });
 
+/** V1.7: exclui várias compras de uma vez (todas as parcelas de cada uma), com "Desfazer". */
+rota_('POST', '/api/compras/excluir', {}, function (c) {
+  var ids = Array.isArray(c.body.ids) ? c.body.ids.map(String).filter(function (x, i, a) { return /^CMP-\d+$/.test(x) && a.indexOf(x) === i; }) : [];
+  if (!ids.length) throw erro_(400, 'Selecione ao menos uma compra.'); if (ids.length > 500) throw erro_(400, 'Selecione no máximo 500 compras de cada vez.');
+  var cps = ids.map(function (id) { var cp = D.porId('compras', id); if (!cp) throw erro_(404, 'Uma das compras não existe mais (' + id + '). Atualize a tela.'); return cp; });
+  cps.forEach(function (cp) { var car = D.porId('cartoes', cp.cartao_id); exigirDono_(car && car.titular, c.perfil, 'Só o titular do cartão exclui a compra "' + cp.descricao + '".'); });
+  var meses = []; cps.forEach(function (cp) { meses = meses.concat(FECH.mesesCompra(cp)); }); FECH.exigirAbertos(meses, 'Excluir estas compras');
+  D.excluirVarios('compras', cps);
+  NT.excluiuVarias(c.perfil, cps, '');
+  cps.forEach(function (cp) { D.auditar(c.perfil.email, 'Excluiu compra no cartão (várias)', 'compras', cp.id, limpo_(cp)); });
+  var tk = DESF.guardarLote(cps.map(function (cp) { return { tab: 'compras', reg: cp }; }), c.perfil, cps.length === 1 ? 'Compra restaurada.' : cps.length + ' compras restauradas.');
+  return { ok: true, n: cps.length, desfazer: tk };
+});
+
 // ---------- pix / débito ----------
 rota_('GET', '/api/gastos', {}, function (c) {
   var mes = mesQuery_(c.query), pessoa = c.query.pessoa || '', tot = {}, ve = c.perfil.email;
-  var itens = D.todos('gastos').filter(function (g) { return String(g.data).slice(0, 7) === mes && R.visivel(g.pago_por, g.divisao, ve); }).concat(R.gastosFixosDoMes(mes, ve)).map(function (g) {
+  var itens = D.todos('gastos').filter(function (g) { return R.mesDoGasto(g) === mes && R.visivel(g.pago_por, g.divisao, ve); }).concat(R.gastosFixosDoMes(mes, ve)).map(function (g) {
     tot[g.pago_por] = tot[g.pago_por] || { total: 0, compartilhado: 0, receber: 0 }; var cc = U.centavos(g.valor), t = tot[g.pago_por];
     t.total += cc; if (g.divisao !== 'INDIVIDUAL') t.compartilhado += cc; t.receber += R.parteDoOutro(cc, g.divisao);
-    var o = limpo_(g); o.pago_por_nome = P.nomeDe(g.pago_por); o.divisao_rotulo = R.rotuloDivisao(g.divisao, g.pago_por); o.parte_outro = U.reais(R.parteDoOutro(cc, g.divisao)); return o;
+    var o = limpo_(g); o.pago_por_nome = P.nomeDe(g.pago_por); o.divisao_rotulo = R.rotuloDivisao(g.divisao, g.pago_por); o.parte_outro = U.reais(R.parteDoOutro(cc, g.divisao)); if (g.data && String(g.data).slice(0, 7) !== mes && !g.recorrente) o.mes_acerto_outro = U.rotuloMes(mes); return o;
   }).filter(function (g) { return !pessoa || g.pago_por === pessoa; })
     .sort(function (a, b) { return ORD_TXT_(String(b.data), String(a.data)) || ORD_TXT_(String(b.criado_em), String(a.criado_em)); });
   return { mes: mes, rotulo: U.rotuloMes(mes), itens: itens, totais: P.ativos().map(function (u) { var t = tot[u.email] || { total: 0, compartilhado: 0, receber: 0 };
     return { email: u.email, nome: u.nome, total: u.email === ve ? U.reais(t.total) : null, compartilhado: U.reais(t.compartilhado), receber: U.reais(t.receber) }; }) };
 });
 rota_('POST', '/api/gastos', {}, function (c) {
-  var v = R.validarGasto(c.body); FECH.exigirAbertos([String(v.data).slice(0, 7)], 'Este gasto'); v.id = D.proximoId('GAS', 6); v.pago_por = c.perfil.email; v.criado_por = c.perfil.email; v.criado_em = D.agoraISO();
+  var v = R.validarGasto(c.body); v.criado_em = D.agoraISO(); FECH.exigirAbertos([R.mesDoGasto(v)], 'Este gasto'); v.id = D.proximoId('GAS', 6); v.pago_por = c.perfil.email; v.criado_por = c.perfil.email;
   D.inserir('gastos', v); NT.gasto(c.perfil, 'novo', v, null); D.auditar(c.perfil.email, 'Lançou gasto pix/débito', 'gastos', v.id, { descricao: v.descricao, valor: v.valor, divisao: v.divisao }); return limpo_(v);
 });
 rota_('PUT', '/api/gastos/(GAS-\\d+)', {}, function (c, id) {
   var at = D.porId('gastos', id); if (!at) throw erro_(404, 'Gasto não encontrado.'); exigirDono_(at.pago_por, c.perfil, 'Só quem pagou altera este gasto.');
   var v = R.validarGasto(c.body), antes = copia_(at), novo = copia_(at); Object.keys(v).forEach(function (k) { novo[k] = v[k]; });
-  if (mudouValores_(antes, novo, CAMPOS_GASTO_)) FECH.exigirAbertos([String(antes.data).slice(0, 7), String(novo.data).slice(0, 7)], 'Esta alteração');
+  if (mudouValores_(antes, novo, CAMPOS_GASTO_)) FECH.exigirAbertos([R.mesDoGasto(antes), R.mesDoGasto(novo)], 'Esta alteração');
   novo.atualizado_por = c.perfil.email; novo.atualizado_em = D.agoraISO(); D.atualizar('gastos', novo);
   if (['descricao', 'valor', 'data', 'divisao', 'forma'].some(function (k) { return String(antes[k]) !== String(novo[k]); })) NT.gasto(c.perfil, 'alterou', novo, antes);
   D.auditar(c.perfil.email, 'Alterou gasto pix/débito', 'gastos', id, v); return limpo_(novo);
 });
 rota_('DELETE', '/api/gastos/(GAS-\\d+)', {}, function (c, id) {
   var at = D.porId('gastos', id); if (!at) throw erro_(404, 'Gasto não encontrado.'); exigirDono_(at.pago_por, c.perfil, 'Só quem pagou exclui este gasto.');
-  FECH.exigirAbertos([String(at.data).slice(0, 7)], 'Excluir este gasto');
+  FECH.exigirAbertos([R.mesDoGasto(at)], 'Excluir este gasto');
   D.excluir('gastos', at); NT.gasto(c.perfil, 'excluiu', null, at); D.auditar(c.perfil.email, 'Excluiu gasto pix/débito', 'gastos', id, limpo_(at)); return { ok: true, desfazer: DESF.guardar('gastos', at, c.perfil) };
 });
 
@@ -339,7 +388,7 @@ rota_('DELETE', '/api/rendas/(GAN-\\d+)', {}, function (c, id) {
 });
 
 // ---------- acerto do mês ----------
-rota_('GET', '/api/acerto', {}, function (c) { var r = acertoPara_(R.acerto(mesQuery_(c.query)), c.perfil.email); r.fechado = FECH.info(mesQuery_(c.query)); return r; });
+rota_('GET', '/api/acerto', {}, function (c) { var m = mesQuery_(c.query), r = acertoPara_(R.acerto(m), c.perfil.email); r.fechado = FECH.info(m); r.prazo_fechar = U.prazoFechar(m); r.pode_fechar = !r.fechado && FECH.podeFechar(m); return r; });
 rota_('GET', '/api/acerto/historico', {}, function () { return R.historicoAcertos(); });
 rota_('POST', '/api/acertos', {}, function (c) {
   var par = P.parceiroDe(c.perfil.email); if (!par) throw erro_(400, 'Ainda não há outra pessoa cadastrada.');
@@ -416,6 +465,7 @@ rota_('GET', '/api/evolucao', {}, function (c) { return { meses: PN.evolucao(mes
 rota_('GET', '/api/metas/reserva', {}, function (c) { return PN.reservaSugerida(mesQuery_(c.query)); });
 
 // ---------- avisos por e-mail ----------
+rota_('POST', '/api/avisos/dispensar', {}, function (c) { return c.body.todos_de_volta === true ? AV.voltarDispensados(c.perfil.email) : AV.dispensar(c.perfil.email, c.body.chaves || c.body.chave); });   // V1.6
 rota_('GET', '/api/avisos/hoje', {}, function (c) { var r = AV.itensApp(c.perfil.email); r.novidades = NT.listar(c.perfil.email, 30); r.nao_lidas = NT.naoLidas(c.perfil.email); return r; }); // V1.2: sino de avisos e selos do menu
 rota_('GET', '/api/avisos', {}, function (c) { return { prefs: AV.prefs(c.perfil.email), agendado: AV.acionadorAtivo(), email: c.perfil.email }; });
 rota_('PUT', '/api/avisos', {}, function (c) { var p = AV.salvarPrefs(c.perfil.email, c.body || {}); D.auditar(c.perfil.email, 'Alterou avisos por e-mail', 'config', 'avisos:' + c.perfil.email, p); return { prefs: p, agendado: AV.acionadorAtivo() }; });

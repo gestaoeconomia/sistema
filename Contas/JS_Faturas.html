@@ -34,13 +34,34 @@ function formCartao(perfil, cartao, aoSalvar) {
 }
 function gerenciarCartoes(perfil, dom, aoMudar) {
   const meus = dom.cartoes.filter(c => c.titular === perfil.email);
-  const corpo = h('div', {}, h('p', { class: 'dica' }, 'Cada um cadastra os próprios cartões. Um cartão com compras lançadas não é apagado: fica desativado e o histórico continua.'),
+  const corpo = h('div', {}, h('p', { class: 'dica' }, 'Cada um cadastra os próprios cartões. Um cartão com compras pode ser só desativado (o histórico continua) ou excluído com tudo o que tem — o app avisa antes.'),
     tabela([{ titulo: 'Cartão', f: c => h('span', {}, c.rotulo, c.ativo ? '' : h('span', { class: 'chip', style: { marginLeft: '6px' } }, 'desativado')) }, { titulo: 'Fecha', f: c => 'dia ' + c.dia_fechamento }, { titulo: 'Vence', f: c => 'dia ' + c.dia_vencimento },
       { titulo: '', f: c => h('div', { class: 'acoes-linha' }, h('button', { class: 'btn sec mini', type: 'button', onclick: () => { m.fechar(); formCartao(perfil, c, aoMudar); } }, ico('editar'), 'Editar'),
-        h('button', { class: 'btn perigo mini', type: 'button', onclick: async () => { if (!(await confirmar('Excluir cartão?', `Excluir o cartão ${c.rotulo}? Se já tiver compras, ele só será desativado.`, 'Excluir', true))) return;
-          try { const r = await DEL('/api/cartoes/' + c.id); await carregarDominios(true); m.fechar(); toast(r.mensagem || 'Cartão excluído.'); aoMudar && aoMudar(); } catch (e) { toast(e.message, true); } } }, ico('lixeira'))) }],
+        h('button', { class: 'btn perigo mini', type: 'button', onclick: () => excluirCartao(c, () => { m.fechar(); aoMudar && aoMudar(); }) }, ico('lixeira'))) }],
     meus, { vazio: 'Você ainda não cadastrou nenhum cartão.' }));
   const m = modal({ titulo: 'Meus cartões', corpo, botoes: [{ texto: 'Fechar', classe: 'sec', onclick: c => c() }, { texto: '+ Novo cartão', onclick: c => { c(); formCartao(perfil, null, aoMudar); } }] });
+}
+/** V1.7: excluir cartão — sem nada lançado, só confirma; com compras ou gastos fixos, mostra o que sai junto e deixa escolher entre desativar e excluir tudo. */
+async function excluirCartao(c, depois) {
+  let v; try { v = await GET('/api/cartoes/' + c.id + '/vinculos'); } catch (e) { toast(e.message, true); return; }
+  const fim = async (r, padrao) => { await carregarDominios(true); depois && depois(); aposExcluir(r, r.mensagem || padrao, depois); };
+  if (!v.compras && !v.fixos) {
+    if (!(await confirmar('Excluir cartão?', `Excluir o cartão ${c.rotulo}? Ele não tem compras nem gastos fixos.`, 'Excluir', true))) return;
+    try { await fim(await DEL('/api/cartoes/' + c.id + '?modo=tudo'), 'Cartão excluído.'); } catch (e) { toast(e.message, true); } return;
+  }
+  const itens = [];
+  if (v.compras) itens.push(h('li', {}, h('b', {}, v.compras + ' compra(s)'), ` somando ${brl(v.valor_compras)}, com todas as parcelas, inclusive as futuras`, v.compras_divididas ? ` — ${v.compras_divididas} dividida(s), que saem do acerto` : ''));
+  if (v.fixos) itens.push(h('li', {}, h('b', {}, v.fixos + ' gasto(s) fixo(s)'), ': ' + v.fixos_nomes.join(', ') + (v.fixos > v.fixos_nomes.length ? '…' : '')));
+  itens.push(h('li', {}, 'as marcações de fatura paga deste cartão'));
+  const corpo = h('div', {},
+    h('div', { class: 'aviso erro' }, ico('alerta'), h('span', {}, ` Excluir ${c.rotulo} apaga também:`)),
+    h('ul', { class: 'lista-exclusao' }, itens),
+    v.meses_fechados.length ? h('p', { class: 'erro-txt' }, `Atenção: isso muda os números de ${v.meses_fechados.length === 1 ? 'um mês já fechado' : 'meses já fechados'} (${v.rotulos_fechados.join(', ')}).`) : null,
+    h('p', { class: 'dica' }, 'Dá para desfazer por alguns segundos logo depois. Se quiser só parar de usar o cartão e manter o histórico, escolha "Só desativar".'));
+  modal({ titulo: 'Excluir cartão com tudo?', corpo, botoes: [
+    { texto: 'Cancelar', classe: 'sec', onclick: f => f() },
+    { texto: 'Só desativar', classe: 'sec', onclick: async f => { f(); try { const r = await DEL('/api/cartoes/' + c.id); await carregarDominios(true); depois && depois(); toast(r.mensagem || 'Cartão desativado.'); } catch (e) { toast(e.message, true); } } },
+    { texto: 'Excluir tudo', classe: 'perigo', onclick: async f => { f(); try { await fim(await DEL('/api/cartoes/' + c.id + '?modo=tudo' + (v.meses_fechados.length ? '&fechados=1' : '')), 'Cartão excluído.'); } catch (e) { toast(e.message, true); } } }] });
 }
 async function formCompra(perfil, compra, aoSalvar, cartaoInicial) {
   const dom = await carregarDominios();
@@ -256,7 +277,9 @@ async function formLote(perfil, aoSalvar, cartaoInicial, mesInicial, opcoes = {}
     limpar(statusPdf).append(h('div', { class: 'aviso ' + (novos.length ? 'ok' : 'atencao') },
       r.aviso || `Li ${r.itens.length} lançamento(s) da fatura de ${rotuloMes(r.mes)}: soma ${brl(r.soma_itens)}${confere}`,
       (r.cartoes || []).length > 1 ? h('div', { style: { marginTop: '4px' } }, 'Cartões lidos nesta fatura: ', r.cartoes.map(c => `${c.nome} (${c.itens} · ${brl(c.soma)})`).join(' · '), '.') : null,
-      dup ? h('div', {}, `${dup} já estava(m) lançado(s) nesta fatura e não foram repetidos.`) : null,
+      // V1.6: os que já estão no app ficam de fora — e dá para ver quais foram
+      dup ? h('details', { style: { marginTop: '6px' } }, h('summary', {}, `${dup} já estava(m) no app e não vão de novo`),
+        h('ul', { style: { margin: '6px 0 0 18px' } }, r.itens.filter(i => i.duplicado).map(i => h('li', {}, `${i.descricao} — ${brl(i.valor_parcela)}${i.parcelas > 1 ? ` (${i.parcela_atual}/${i.parcelas})` : ''}: ${i.ja_lancado ? i.ja_lancado.motivo : 'já lançada'}`)))) : null,
       novos.length ? h('div', { style: { marginTop: '4px' } }, h('b', {}, 'Agora marque em “Dividir” as compras do casal'), ' e confira os valores antes de lançar.') : null,
       (r.sem_data || []).length ? h('details', { style: { marginTop: '6px' } }, h('summary', {}, `${r.sem_data.length} linha(s) com valor que não reconheci como compra — confira se falta alguma`), h('ul', { style: { margin: '6px 0 0 18px' } }, r.sem_data.map(x => h('li', {}, x.descricao)))) : null,
       r.ignorados.length ? h('details', { style: { marginTop: '6px' } }, h('summary', {}, `${r.ignorados.length} linha(s) ignorada(s) (pagamentos, saldos, totais)`), h('ul', { style: { margin: '6px 0 0 18px' } }, r.ignorados.map(x => h('li', {}, x.descricao + ' — ' + brl(x.valor))))) : null));
@@ -279,7 +302,12 @@ async function formLote(perfil, aoSalvar, cartaoInicial, mesInicial, opcoes = {}
       if (!itens.length) { msg.textContent = 'Preencha pelo menos um item.'; return; }
       const sem = itens.findIndex(i => !i.data_compra); if (sem >= 0) { msg.textContent = `Linha ${sem + 1}: informe a data da compra (para parcelas em andamento, a data da compra original).`; return; }
       const btn = ev && ev.target; if (btn) btn.disabled = true;
-      try { const r = await POST('/api/compras/lote', { cartao_id: cartao.value, fatura: fatura.value, itens }); c(); toast(`${r.n} item(ns) lançado(s) — ${brl(r.valor_na_fatura)} na fatura.`); carregarDominios(true); aoSalvar && aoSalvar(r); }
+      try {
+        const r = await POST('/api/compras/lote', { cartao_id: cartao.value, fatura: fatura.value, itens }), pul = (r.pulados || []).length;
+        // V1.6: o servidor confere de novo (vale também se o cartão ou a fatura mudaram depois de ler o PDF) e pula os repetidos
+        if (!r.n) { msg.textContent = pul === itens.length ? `Nada a lançar: ${pul === 1 ? 'este item já está' : `os ${pul} itens já estão`} nesta fatura.` : 'Nada a lançar.'; return; }
+        c(); toast(`${r.n} item(ns) lançado(s) — ${brl(r.valor_na_fatura)} na fatura.` + (pul ? ` ${pul} repetido(s) não subiram (já estavam no app).` : '')); carregarDominios(true); aoSalvar && aoSalvar(r);
+      }
       catch (e) { msg.textContent = e.message; } finally { if (btn) btn.disabled = false; } } }] });
   mm.el.querySelector('.modal').classList.add('lote-modal');
   if (opcoes.pdf) setTimeout(() => arquivo.click(), 60);
@@ -371,8 +399,28 @@ async function render(alvo, { perfil, dom, query }) {
     const pagar = meu ? h('button', { class: 'btn ' + (f.paga ? 'sec' : ''), type: 'button', onclick: async () => { try { await PUT(`/api/faturas/${id}/${mes}`, { paga: !f.paga }); toast(f.paga ? 'Fatura marcada como em aberto.' : 'Fatura marcada como paga.'); recarregar(); } catch (e) { toast(e.message, true); } } }, ico(f.paga ? 'x' : 'ok'), f.paga ? 'Desmarcar pagamento' : 'Marcar fatura como paga') : null;
     // V1.5: filtros (texto, categoria, divisão) com o total do que está filtrado
     const caixaF = h('div', {}), fbF = barraFiltro({ itens: f.itens, perfil, aoMudar: () => desenharF() });
+    // V1.7: selecionar várias compras e excluir de uma vez (gastos fixos ficam de fora: encerre em "Gastos fixos")
+    let selecao = null; const selecionaveis = its => its.filter(i => !i.recorrente);
+    const barraSel = its => {
+      if (!selecao) return null;
+      const alvos = selecionaveis(its), todas = alvos.length && alvos.every(i => selecao.has(i.id)), escolhidas = f.itens.filter(i => selecao.has(i.id));
+      const soma = escolhidas.reduce((s2, i) => s2 + Number(i.valor), 0);
+      return h('div', { class: 'barra-selecao' },
+        h('label', { class: 'chk-todas' }, h('input', { type: 'checkbox', checked: !!todas, 'aria-label': 'Selecionar todas', onchange: ev => { alvos.forEach(i => ev.target.checked ? selecao.add(i.id) : selecao.delete(i.id)); desenharF(); } }), ' Todas' + (fbF.ativo() ? ' (do filtro)' : '')),
+        h('span', { class: 'sel-info' }, selecao.size ? `${selecao.size} selecionada(s) · ${brl(soma)} neste mês` : 'Marque as compras que quer excluir'),
+        h('button', { class: 'btn perigo mini', type: 'button', disabled: !selecao.size, onclick: () => excluirSelecionadas(escolhidas) }, ico('lixeira'), 'Excluir selecionadas'),
+        h('button', { class: 'btn sec mini', type: 'button', onclick: () => { selecao = null; desenharF(); } }, 'Cancelar'));
+    };
+    async function excluirSelecionadas(escolhidas) {
+      const parc = escolhidas.filter(i => i.parcelas > 1), div = escolhidas.filter(i => i.divisao !== 'INDIVIDUAL');
+      const nomes = escolhidas.slice(0, 6).map(i => i.descricao).join(', ') + (escolhidas.length > 6 ? ` e mais ${escolhidas.length - 6}` : '');
+      const txt = `Excluir ${escolhidas.length === 1 ? 'esta compra' : 'estas ' + escolhidas.length + ' compras'}: ${nomes}?` + (parc.length ? ` ${parc.length} delas é parcelada: saem todas as parcelas, inclusive as dos outros meses.` : '') + (div.length ? ` ${div.length} dividida(s) saem do acerto e ${perfil.parceiro ? perfil.parceiro.apelido : 'o(a) parceiro(a)'} será avisado(a).` : '');
+      if (!(await confirmar('Excluir ' + (escolhidas.length === 1 ? 'compra' : escolhidas.length + ' compras') + '?', txt, 'Excluir', true))) return;
+      try { const r = await POST('/api/compras/excluir', { ids: escolhidas.map(i => i.id) }); selecao = null; aposExcluir(r, r.n === 1 ? 'Compra excluída.' : r.n + ' compras excluídas.', recarregar); recarregar(); } catch (e) { toast(e.message, true); }
+    }
+    const colSel = { titulo: '', f: i => i.recorrente ? h('span', { class: 'sel-rot so-cel sec-txt' }, 'gasto fixo: encerre pelo botão') : h('label', { class: 'sel-rot' }, h('input', { type: 'checkbox', class: 'chk-sel', 'aria-label': 'Selecionar ' + i.descricao, checked: selecao.has(i.id), onchange: ev => { ev.target.checked ? selecao.add(i.id) : selecao.delete(i.id); desenharF(); } }), h('span', { class: 'so-cel' }, 'Selecionar para excluir')) };
     const desenharF = () => { const its = fbF.aplicar(f.itens), filt = fbF.ativo(), tot = its.reduce((s2, i) => s2 + Number(i.valor), 0);
-      limpar(caixaF).append(tabela([{ titulo: 'Data', f: i => fmtDataCurta(i.data_compra) }, { titulo: 'Descrição', f: i => h('div', {}, i.descricao, i.categoria ? h('div', { class: 'sec-txt' }, i.categoria) : null,
+      limpar(caixaF).append(barraSel(its) || '', tabela((selecao ? [colSel] : []).concat([{ titulo: 'Data', f: i => fmtDataCurta(i.data_compra) }, { titulo: 'Descrição', f: i => h('div', {}, i.descricao, i.categoria ? h('div', { class: 'sec-txt' }, i.categoria) : null,
           i.terceiro ? h('div', {}, h('span', { class: 'chip terceiro' + (i.terceiro_recebido ? ' ok' : ''), title: `${i.terceiro} paga ${brl(i.terceiro_valor)} no total` }, ico('usuario'), `${i.terceiro} paga ${brl(i.terceiro_parcela)}` + (i.terceiro_recebido ? ' ✓' : ''))) : null) },
         { titulo: 'Parcela', f: i => i.recorrente ? h('span', { class: 'chip fixo', title: 'Gasto fixo: entra todo mês' }, ico('repetir'), 'fixo') : i.parcelas > 1 ? i.parcela + '/' + i.parcelas : 'à vista' },
         { titulo: 'Dividir', f: i => meu ? h('label', { class: 'chk-dividir', title: i.recorrente ? 'Gasto fixo: muda a partir deste mês' : 'Marque para dividir meio a meio' }, h('input', { type: 'checkbox', checked: i.divisao === 'DIVIDIDO', onchange: async ev => {
@@ -386,14 +434,15 @@ async function render(alvo, { perfil, dom, query }) {
             h('button', { class: 'btn sec mini', type: 'button', title: 'Encerrar gasto fixo', onclick: async () => __m_pages_fixos.encerrar(await GET('/api/recorrentes/' + i.id), recarregar) }, 'Encerrar'))
           : meu ? h('div', { class: 'acoes-linha' }, h('button', { class: 'btn sec mini', type: 'button', title: 'Terceiro paga parte', 'aria-label': 'Terceiro paga parte', onclick: () => formTerceiro(i, recarregar) }, ico('usuario'), 'Terceiro'),
           h('button', { class: 'btn sec mini', type: 'button', title: 'Editar', onclick: async () => formCompra(perfil, await GET('/api/compras/' + i.id), recarregar) }, ico('editar')),
-          h('button', { class: 'btn perigo mini', type: 'button', title: 'Excluir', onclick: async () => { if (!(await confirmar('Excluir compra?', `Excluir "${i.descricao}"` + (i.parcelas > 1 ? ` e todas as ${i.parcelas} parcelas (inclusive dos outros meses)?` : '?'), 'Excluir', true))) return; try { const rx = await DEL('/api/compras/' + i.id); aposExcluir(rx, 'Compra excluída.', recarregar); recarregar(); } catch (e) { toast(e.message, true); } } }, ico('lixeira'))) : '' }],
-        its, { vazio: filt ? 'Nenhum lançamento com esse filtro.' : 'Nenhum lançamento nesta fatura.', rodape: ['', filt ? 'Total filtrado (' + its.length + ')' : restrito ? 'Total dividido' : 'Total', '', '', '', brl(filt ? tot : f.total), ''], aoClicar: i => i.recorrente ? (meu && __m_pages_fixos.abrirRecorrente(i.id, perfil, recarregar, mes)) : verCompra(i.id, perfil, recarregar) })); };
+          h('button', { class: 'btn perigo mini', type: 'button', title: 'Excluir', onclick: async () => { if (!(await confirmar('Excluir compra?', `Excluir "${i.descricao}"` + (i.parcelas > 1 ? ` e todas as ${i.parcelas} parcelas (inclusive dos outros meses)?` : '?'), 'Excluir', true))) return; try { const rx = await DEL('/api/compras/' + i.id); aposExcluir(rx, 'Compra excluída.', recarregar); recarregar(); } catch (e) { toast(e.message, true); } } }, ico('lixeira'))) : '' }]), its, { vazio: filt ? 'Nenhum lançamento com esse filtro.' : 'Nenhum lançamento nesta fatura.', rodape: (selecao ? [''] : []).concat(['', filt ? 'Total filtrado (' + its.length + ')' : restrito ? 'Total dividido' : 'Total', '', '', '', brl(filt ? tot : f.total), '']),
+          aoClicar: i => { if (selecao) { if (!i.recorrente) { selecao.has(i.id) ? selecao.delete(i.id) : selecao.add(i.id); desenharF(); } return; } i.recorrente ? (meu && __m_pages_fixos.abrirRecorrente(i.id, perfil, recarregar, mes)) : verCompra(i.id, perfil, recarregar); } })); };
     limpar(detalhe).append(h('div', { class: 'painel' },
       h('div', { class: 'titulo-painel' }, h('div', {}, h('h2', {}, restrito ? `Divididas no cartão de ${primeiroNome(f.titular_nome)} — ${f.rotulo}` : `Fatura ${f.cartao_nome} — ${f.rotulo}`),
         h('p', { class: 'sub' }, restrito ? `${f.cartao_nome} · vence em ${fmtData(f.vencimento)} · você vê só as compras divididas com você (o resto da fatura é privado)` : `${f.titular_nome} · vence em ${fmtData(f.vencimento)}` + (f.paga ? ` · paga em ${fmtData(f.paga_em)}` : ''))),
         h('div', { class: 'acoes-linha' }, meu ? h('button', { class: 'btn sec', type: 'button', onclick: () => formCompra(perfil, null, recarregar, id) }, ico('mais'), 'Lançar neste cartão') : null,
           meu ? h('button', { class: 'btn sec', type: 'button', onclick: () => formLote(perfil, recarregar, id, mes) }, ico('camadas'), 'Lançar vários nesta fatura') : null,
-          meu ? h('button', { class: 'btn sec', type: 'button', onclick: () => __m_pages_fixos.formRecorrente(perfil, { tipo: 'CARTAO', cartao_id: id, divisao: 'DIVIDIDO', dia: 1, inicio: mes }, recarregar, { mes, novo: true }) }, ico('repetir'), 'Gasto fixo') : null, pagar)),
+          meu ? h('button', { class: 'btn sec', type: 'button', onclick: () => __m_pages_fixos.formRecorrente(perfil, { tipo: 'CARTAO', cartao_id: id, divisao: 'DIVIDIDO', dia: 1, inicio: mes }, recarregar, { mes, novo: true }) }, ico('repetir'), 'Gasto fixo') : null,
+          meu && f.itens.some(i => !i.recorrente) ? h('button', { class: 'btn sec btn-selecionar', type: 'button', title: 'Marcar várias compras para excluir de uma vez', onclick: () => { selecao = selecao ? null : new Set(); desenharF(); } }, ico('ok'), 'Selecionar') : null, pagar)),
       h('div', { class: 'kpis' },
         restrito ? null : h('div', { class: 'kpi' }, h('div', { class: 'r' }, 'Total da fatura'), h('div', { class: 'v' }, brl(f.total)), h('div', { class: 'd' }, f.itens.length + ' lançamento(s)')),
         h('div', { class: 'kpi neutro' }, h('div', { class: 'r' }, restrito ? 'Divididas com você' : 'Gastos divididos'), h('div', { class: 'v' }, brl(f.compartilhado)), h('div', { class: 'd' }, restrito ? f.itens.length + ' lançamento(s)' : 'dividido ou todo do outro')),

@@ -25,7 +25,7 @@ var QC = (function () {
       if (lista.length) grupos.push({ chave: chave, titulo: titulo, explica: explica, total: lista.length, itens: lista.slice(0, MAX_POR_GRUPO) });
     }
     var linkCompra = function (c) { return { rota: 'faturas', query: { cartao: c.cartao_id, mes: String(c.primeira_fatura).slice(0, 7) } }; };
-    var linkGasto = function (g) { return { rota: 'gastos', query: { mes: String(g.data).slice(0, 7) } }; };
+    var linkGasto = function (g) { return { rota: 'gastos', query: { mes: R.mesDoGasto(g) } }; };
     function item(chave, titulo, texto, link, ignoravel) { return { chave: chave, titulo: titulo, texto: texto, rota: link.rota, query: link.query, ignoravel: !!ignoravel }; }
 
     // 1) lançamentos repetidos: mesmo dia, mesmo valor e mesma descrição (no mesmo cartão / no pix-débito)

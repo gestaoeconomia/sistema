@@ -107,7 +107,7 @@ async function render(alvo, { perfil, dom }) {
   const resumo = h('div', {}), lista = h('div', {});
   const sel = seletorMes(m => carregar(m)), recarregar = () => carregar(sel.valor());
   const filtro = segmentos([{ value: '', label: 'Todos' }].concat(dom.usuarios.map(u => ({ value: u.email, label: u.email === perfil.email ? 'Meus' : 'De ' + u.apelido }))), '', v => { pessoa = v; recarregar(); });
-  alvo.append(cabPagina('Pix e débito', 'Gastos pagos na hora (pix, débito ou dinheiro). Quem lança é quem pagou; os divididos entram no acerto do mês.',
+  alvo.append(cabPagina('Pix e débito', 'Gastos pagos na hora (pix, débito ou dinheiro). Quem lança é quem pagou; os divididos entram no acerto do mês. Os feitos do dia 1 ao 5 contam no mês anterior enquanto ele não for fechado.',
     h('div', { class: 'acoes-linha' }, sel.el, h('button', { class: 'btn', type: 'button', onclick: () => formGasto(perfil, null, recarregar) }, ico('mais'), 'Novo gasto'), h('button', { class: 'btn sec', type: 'button', onclick: () => __m_pages_fixos.formRecorrente(perfil, { tipo: 'PIX', forma: 'PIX', divisao: 'DIVIDIDO', dia: 5, inicio: sel.valor() }, recarregar, { mes: sel.valor(), novo: true }) }, ico('repetir'), 'Gasto fixo'),
       h('button', { class: 'btn sec', type: 'button', onclick: () => formExtrato(perfil, recarregar) }, ico('arquivo'), 'Importar extrato'))), resumo, lista);
 
@@ -123,7 +123,7 @@ async function render(alvo, { perfil, dom }) {
     function desenhar() {
       const its = fb.aplicar(r.itens), total = its.reduce((s, g) => s + Number(g.valor), 0), filt = fb.ativo();
       subt.textContent = filt ? `${its.length} de ${r.itens.length} gasto(s) · filtrado: ${brl(total)}` : r.itens.length + ' gasto(s)';
-      limpar(caixa).append(tabela([{ titulo: 'Data', f: g => fmtDataCurta(g.data) }, { titulo: 'Descrição', f: g => h('div', {}, g.descricao, g.recorrente ? h('span', { class: 'chip fixo', style: { marginLeft: '6px' } }, ico('repetir'), 'fixo') : null, g.categoria || g.obs ? h('div', { class: 'sec-txt' }, [g.categoria, g.obs].filter(Boolean).join(' · ')) : null) },
+      limpar(caixa).append(tabela([{ titulo: 'Data', f: g => fmtDataCurta(g.data) }, { titulo: 'Descrição', f: g => h('div', {}, g.descricao, g.recorrente ? h('span', { class: 'chip fixo', style: { marginLeft: '6px' } }, ico('repetir'), 'fixo') : null, g.mes_acerto_outro ? h('span', { class: 'chip virada', style: { marginLeft: '6px' }, title: 'Feito até o dia 5, antes de fechar ' + g.mes_acerto_outro + ': entra no acerto desse mês' }, ico('calendario'), 'conta em ' + g.mes_acerto_outro.split(' de ')[0]) : null, g.categoria || g.obs ? h('div', { class: 'sec-txt' }, [g.categoria, g.obs].filter(Boolean).join(' · ')) : null) },
         { titulo: 'Forma', f: g => chipForma(g.forma) }, { titulo: 'Pago por', f: g => h('span', { title: g.pago_por_nome }, g.pago_por === perfil.email ? 'Você' : primeiroNome(g.pago_por_nome)) },
         { titulo: 'Divisão', f: g => chipDivisao(g.divisao, g.divisao_rotulo) }, { titulo: 'Valor', num: true, f: g => brl(g.valor) }, { titulo: 'Outro deve', num: true, f: g => g.parte_outro ? brl(g.parte_outro) : '—' },
         { titulo: '', f: g => g.recorrente ? (g.pago_por === perfil.email ? h('div', { class: 'acoes-linha' }, h('button', { class: 'btn sec mini', type: 'button', title: 'Editar gasto fixo', onclick: () => __m_pages_fixos.abrirRecorrente(g.id, perfil, recarregar, mesAtual) }, ico('editar'))) : '')

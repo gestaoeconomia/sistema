@@ -100,7 +100,7 @@ var PN = (function () {
       proximo: { mes: prox, rotulo: U.rotuloMes(prox), comprometido: U.reais(comprometido), renda: U.reais(rendaProx), pct: rendaProx > 0 ? Math.round(comprometido / rendaProx * 1000) / 10 : null },
       contas: contas, evolucao: evolucao(mes, ve, idx),
       // V1.5: previsão do fim do mês (mês atual) e teto geral de gastos do mês
-      assinaturas: mes === U.mesAtual() ? (function () { try { return ASSIN.resumo(ve); } catch (e) { return null; } })() : null,
+      assinaturas: mes === U.mesAtual() || mes === U.mesReferencia() ? (function () { try { return ASSIN.resumo(ve); } catch (e) { return null; } })() : null,
       previsao: pv, teto: PREV.situacaoTeto(ve, parte.total, pv ? U.centavos(pv.previsto) : null), dias_no_mes: new Date(Date.UTC(+mes.slice(0, 4), +mes.slice(5, 7), 0)).getUTCDate() };
   }
 

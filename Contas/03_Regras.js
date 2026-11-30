@@ -22,6 +22,16 @@ var R = (function () {
   var MAX_PARCELAS = 48;
 
   function mesDe(v) { return String(v == null ? '' : v).slice(0, 7); }
+  /** V1.8: mês do ACERTO de um pix/débito. Os dos dias 1 a DIA_VIRADA entram no mês anterior enquanto ele não tiver sido fechado
+   *  (feitos no próprio dia do fechamento: vale a hora em que foram lançados). Antes de INICIO_PIX_VIRADA, sempre o mês da data. */
+  function mesDoGasto(g) {
+    var d = String(g && g.data || ''), m = d.slice(0, 7);
+    if (!U.mesValido(m) || d < APP.INICIO_PIX_VIRADA || Number(d.slice(8, 10)) > APP.DIA_VIRADA) return m;
+    var ant = U.somarMeses(m, -1), ct = typeof FECH !== 'undefined' ? FECH.corte(ant) : null; if (!ct) return ant;
+    var diaCorte = new Date(Date.parse(ct) - 3 * 3600 * 1000).toISOString().slice(0, 10);   // dia do fechamento no horário de Recife
+    if (d < diaCorte) return ant; if (d > diaCorte) return m;
+    return String(g.criado_em || D.agoraISO()) < ct ? ant : m;
+  }
   function diasNoMes(mes) { var a = Number(mes.slice(0, 4)), m = Number(mes.slice(5, 7)); return new Date(Date.UTC(a, m, 0)).getUTCDate(); }
 
   /** Fatura (mês de vencimento) em que cai uma compra feita em dataISO no cartão. */
@@ -88,7 +98,7 @@ var R = (function () {
     });
     D.todos('gastos').forEach(function (g) {
       var c = U.centavos(g.valor); if (isNaN(c)) return;
-      add(mesDe(g.data), { origem: 'PIX', id: g.id, forma: g.forma, pagador: g.pago_por, data: g.data, descricao: g.descricao, categoria: g.categoria || '', c: c, divisao: g.divisao || 'INDIVIDUAL' });
+      add(mesDoGasto(g), { origem: 'PIX', id: g.id, forma: g.forma, pagador: g.pago_por, data: g.data, descricao: g.descricao, categoria: g.categoria || '', c: c, divisao: g.divisao || 'INDIVIDUAL' });
     });
     var ate = U.somarMeses(U.mesAtual(), 24);
     recs().forEach(function (rc) {
@@ -347,7 +357,7 @@ var R = (function () {
     return Object.keys(vistas).sort(function (a, b) { return ORD_PT_(a, b); });
   }
 
-  return { DIVISOES: DIVISOES, FORMAS: FORMAS, faturaSugerida: faturaSugerida, parcelas: parcelas, ultimaFatura: ultimaFatura, parteDoOutro: parteDoOutro, rotuloDivisao: rotuloDivisao, efetivo: efetivo, terceiroDe: terceiroDe, validarTerceiro: validarTerceiro,
+  return { mesDoGasto: mesDoGasto, DIVISOES: DIVISOES, FORMAS: FORMAS, faturaSugerida: faturaSugerida, parcelas: parcelas, ultimaFatura: ultimaFatura, parteDoOutro: parteDoOutro, rotuloDivisao: rotuloDivisao, efetivo: efetivo, terceiroDe: terceiroDe, validarTerceiro: validarTerceiro,
     acerto: acerto, acertoComIndice: acertoComIndice, historicoAcertos: historicoAcertos, faturaDetalhe: faturaDetalhe, faturasDoMes: faturasDoMes, parcelamentos: parcelamentos, projecao: projecao, nomeCartao: nomeCartao,
     validarCartao: validarCartao, visivel: visivel, minhaParte: minhaParte, validarCompra: validarCompra, validarLote: validarLote, validarRecorrente: validarRecorrente, recNoMes: recNoMes, mesesRec: mesesRec, gastosFixosDoMes: gastosFixosDoMes, validarGasto: validarGasto, categorias: categorias, indice: indice };
 })();

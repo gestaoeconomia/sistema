@@ -43,7 +43,7 @@ var NT = (function () {
   function gasto(perfil, acao, g, antes) {
     var agora = g && compartilhada(g.divisao), antiga = antes && compartilhada(antes.divisao);
     if (!agora && !antiga) return null;
-    var alvo = g || antes, quem = apelido(perfil.email), total = U.centavos(alvo.valor), forma = FORMAS[alvo.forma] || alvo.forma, mes = String(alvo.data).slice(0, 7), titulo, texto;
+    var alvo = g || antes, quem = apelido(perfil.email), total = U.centavos(alvo.valor), forma = FORMAS[alvo.forma] || alvo.forma, mes = R.mesDoGasto(alvo), titulo, texto;
     var base = alvo.descricao + ' · ' + brl(total) + ' no ' + forma + ' em ' + String(alvo.data).split('-').reverse().slice(0, 2).join('/');
     if (acao === 'excluiu') { titulo = quem + ' excluiu um gasto dividido'; texto = base + ' — saiu do acerto.'; }
     else if (!agora) { titulo = quem + ' tirou um gasto da divisão'; texto = base + ' agora é só de ' + quem + ' — saiu do acerto.'; }
@@ -66,7 +66,7 @@ var NT = (function () {
     var nomes = div.slice(0, 3).map(function (v) { return v.descricao; }).join(', ') + (div.length > 3 ? ' e mais ' + (div.length - 3) : '');
     var titulo = quem + ' lançou ' + div.length + (tipo === 'compra' ? (div.length === 1 ? ' compra dividida' : ' compras divididas') : (div.length === 1 ? ' gasto dividido' : ' gastos divididos'));
     var texto = nomes + (extra ? ' · ' + extra : '') + ' · sua parte ' + brl(parte) + (tipo === 'compra' ? ' na fatura' : '') + '.';
-    var q = tipo === 'compra' ? { cartao: div[0].cartao_id, mes: String(div[0].primeira_fatura).slice(0, 7) } : { mes: String(div[0].data).slice(0, 7) };
+    var q = tipo === 'compra' ? { cartao: div[0].cartao_id, mes: String(div[0].primeira_fatura).slice(0, 7) } : { mes: R.mesDoGasto(div[0]) };
     if (tipo === 'compra' && U.mesValido(String(mesFatura || ''))) q.mes = mesFatura;
     return criar(perfil.email, tipo, titulo, texto, tipo === 'compra' ? 'faturas' : 'gastos', q, div.map(function (v) { return v.id; }).join(',').slice(0, 300));
   }
@@ -78,6 +78,14 @@ var NT = (function () {
     });
   }
   function naoLidas(email) { return D.todos('notificacoes').filter(function (n) { return n.para === email && !n.lida_em; }).length; }
+  /** V1.6: apaga notificações de quem chama (as dos ids, ou todas). Só as suas: as do outro ninguém apaga. */
+  function apagar(email, ids) {
+    var set = Array.isArray(ids) ? ids.reduce(function (o, k) { o[String(k)] = 1; return o; }, {}) : null;
+    var sai = D.todos('notificacoes').filter(function (x) { return x.para === email && (!set || set[x.id]); });
+    if (set && !sai.length) throw erro_(404, 'Notificação não encontrada.');
+    if (sai.length) D.excluirVarios('notificacoes', sai);
+    return { ok: true, apagadas: sai.length, nao_lidas: naoLidas(email) };
+  }
   /** Marca como vistas as notificações de quem chama (todas, ou só as dos ids). */
   function marcarLidas(email, ids) {
     var set = Array.isArray(ids) ? ids.reduce(function (o, k) { o[k] = 1; return o; }, {}) : null, agora = D.agoraISO(), n = 0;
@@ -87,8 +95,21 @@ var NT = (function () {
     D.atualizarVarios('notificacoes', alt);   // V1.4 (do SIG): uma localização e linhas vizinhas num só bloco, em vez de uma gravação por aviso
     return { ok: true, marcadas: n, nao_lidas: naoLidas(email) };
   }
-  return { avisar: criar, compra: compra, gasto: gasto, lote: lote, listar: listar, naoLidas: naoLidas, marcarLidas: marcarLidas };
+  /** V1.7: um aviso só quando várias compras divididas saem de uma vez. */
+  function excluiuVarias(perfil, cps, extra) {
+    var div = cps.filter(function (v) { return compartilhada(v.divisao); }); if (!div.length) return null;
+    if (div.length === 1 && !extra) return compra(perfil, 'excluiu', null, div[0]);
+    var quem = apelido(perfil.email), nomes = div.slice(0, 3).map(function (v) { return v.descricao; }).join(', ') + (div.length > 3 ? ' e mais ' + (div.length - 3) : '');
+    var titulo = quem + ' excluiu ' + div.length + (div.length === 1 ? ' compra dividida' : ' compras divididas');
+    return criar(perfil.email, 'compra', titulo, nomes + (extra ? ' · ' + extra : '') + ' — saíram do acerto.', 'acerto', { mes: String(div[0].primeira_fatura).slice(0, 7) }, div[0].id);
+  }
+  return { excluiuVarias: excluiuVarias, apagar: apagar, avisar: criar, compra: compra, gasto: gasto, lote: lote, listar: listar, naoLidas: naoLidas, marcarLidas: marcarLidas };
 })();
 
 rota_('GET', '/api/notificacoes', {}, function (c) { return { itens: NT.listar(c.perfil.email, 50), nao_lidas: NT.naoLidas(c.perfil.email) }; });
+rota_('POST', '/api/notificacoes/apagar', {}, function (c) {   // V1.6
+  if (c.body.todas === true) return NT.apagar(c.perfil.email, null);
+  if (!Array.isArray(c.body.ids) || !c.body.ids.length) throw erro_(400, 'Escolha o que apagar.');
+  return NT.apagar(c.perfil.email, c.body.ids.slice(0, 200).map(String));
+});
 rota_('POST', '/api/notificacoes/lidas', {}, function (c) { return NT.marcarLidas(c.perfil.email, Array.isArray(c.body.ids) ? c.body.ids.slice(0, 200) : null); });

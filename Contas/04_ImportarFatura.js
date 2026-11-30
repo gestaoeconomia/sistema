@@ -168,12 +168,42 @@ var IMP = (function () {
     return { mes: mes, vencimento: venc, total_pdf: totalPdf, soma_itens: Math.round(soma * 100) / 100, itens: itens, ignorados: ignorados, sem_data: semData, cartoes: listaSec };
   }
 
-  /** Marca os itens que já estão lançados nesta fatura (mesma descrição, parcela e valor). */
+  /**
+   * V1.6 — itens da fatura que JÁ ESTÃO no app (não sobem de novo). Para cada item, procura na fatura do mês (compras e
+   * gastos fixos do cartão) um lançamento ainda não usado com:
+   *   • a mesma parcela (k de n) e o mesmo valor da parcela (diferença de até 2 centavos, por arredondamento), e
+   *   • a mesma data da compra OU descrição parecida (lançado à mão com outro nome também conta).
+   * Gasto fixo do cartão (ex.: Netflix) conta como já lançado. Cada lançamento existente "cobre" um item só: se a fatura
+   * tem duas compras iguais e só uma foi lançada, a outra sobe normalmente.
+   * Devolve, para cada índice repetido, o lançamento que já existe.
+   */
+  function parecidas(a, b) {
+    var ka = chaveDesc_(a), kb = chaveDesc_(b); if (!ka.length || !kb.length) return false;
+    if (ka.join(' ') === kb.join(' ') || ka[0] === kb[0] && ka[0].length >= 3) return true;
+    var sa = ka.join(''), sb = kb.join(''); return sa.length >= 4 && sb.length >= 4 && (sa.indexOf(sb) >= 0 || sb.indexOf(sa) >= 0);
+  }
+  function mesmaData(a, b) { a = String(a || ''); b = String(b || ''); return !!a && !!b && (a === b || a.slice(5, 10) === b.slice(5, 10)); }
+  function repetidos(cartaoId, mes, itens) {
+    var out = {}; if (!cartaoId || !D.porId('cartoes', cartaoId) || !U.mesValido(mes)) return out;
+    var ja = R.faturaDetalhe(cartaoId, mes, '').itens.map(function (i) { return { i: i, usado: false, c: Math.round(Number(i.valor) * 100) }; });
+    (itens || []).forEach(function (it, idx) {
+      var c = typeof it.valor_parcela === 'number' ? Math.round(it.valor_parcela * 100) : U.centavos(it.valor_parcela); if (isNaN(c) || !c) return;
+      var k = parseInt(it.parcela_atual, 10) || 1, n = parseInt(it.parcelas, 10) || 1;
+      var cand = ja.filter(function (x) { return !x.usado && Number(x.i.parcela) === k && Number(x.i.parcelas) === n && Math.abs(x.c - c) <= 2; });
+      // prefere quem tem a mesma data e descrição parecida; depois só a data; depois só a descrição
+      var m = cand.filter(function (x) { return mesmaData(x.i.data_compra, it.data_compra) && parecidas(x.i.descricao, it.descricao); })[0]
+        || cand.filter(function (x) { return !x.i.recorrente && mesmaData(x.i.data_compra, it.data_compra); })[0]
+        || cand.filter(function (x) { return parecidas(x.i.descricao, it.descricao); })[0];
+      if (!m) return; m.usado = true;
+      out[idx] = { id: m.i.id, descricao: m.i.descricao, data_compra: m.i.data_compra, valor: m.i.valor, recorrente: !!m.i.recorrente,
+        motivo: m.i.recorrente ? 'já entra todo mês como gasto fixo (' + m.i.descricao + ')' : 'já lançada' + (m.i.descricao !== it.descricao ? ' como "' + m.i.descricao + '"' : '') };
+    });
+    return out;
+  }
+  /** Marca na leitura do PDF os itens que já estão lançados nesta fatura. */
   function marcarDuplicados(r, cartaoId) {
-    if (!cartaoId || !D.porId('cartoes', cartaoId)) return r;
-    var ja = {}, chave = function (d, k, n, v) { return semAcento(d).replace(/[^A-Z0-9]/g, '') + '|' + k + '/' + n + '|' + Math.round(v * 100); };
-    R.faturaDetalhe(cartaoId, r.mes, '').itens.forEach(function (i) { ja[chave(i.descricao, i.parcela, i.parcelas, i.valor)] = 1; });
-    r.itens.forEach(function (it) { if (ja[chave(it.descricao, it.parcela_atual, it.parcelas, it.valor_parcela)]) it.duplicado = true; });
+    var rep = repetidos(cartaoId, r.mes, r.itens);
+    r.itens.forEach(function (it, i) { if (rep[i]) { it.duplicado = true; it.ja_lancado = rep[i]; } });
     return r;
   }
   /** Caminho principal: o navegador já extraiu o texto do PDF (pdf.js, inclusive de PDF com senha). */
@@ -200,5 +230,5 @@ var IMP = (function () {
     }
     return lerTexto(texto, mesFatura, cartaoId);
   }
-  return { lerPdf: lerPdf, lerTexto: lerTexto, analisarTexto: analisarTexto, tokens: tokens, separarParcela: separarParcela };
+  return { lerPdf: lerPdf, lerTexto: lerTexto, analisarTexto: analisarTexto, tokens: tokens, separarParcela: separarParcela, repetidos: repetidos };
 })();
