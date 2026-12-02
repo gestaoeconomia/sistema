@@ -1,8 +1,8 @@
 <script>/* pages/metas */
 const __m_pages_metas = (() => {
 const { h, limpar, brl, fmtData, hoje, lerValor, valorEdicao, primeiroNome, rotuloMes, rotuloMesCurto, somarMeses, ico } = __m_util;
-const { GET, POST, PUT, DEL, estado } = __m_api;
-const { cabPagina, tabela, modal, confirmar, toast, campo, segmentos, aposExcluir } = __m_ui;
+const { GET, POST, PUT, DEL, estado, lerTela } = __m_api;
+const { cabPagina, tabela, modal, confirmar, toast, campo, segmentos, aposExcluir, trocar } = __m_ui;
 
 const CATS = [{ value: 'VIAGEM', label: 'Viagem', icone: 'aviao' }, { value: 'CARRO', label: 'Carro', icone: 'carro' }, { value: 'CASA', label: 'Casa', icone: 'home' },
   { value: 'RESERVA', label: 'Reserva', icone: 'escudo' }, { value: 'ESTUDOS', label: 'Estudos', icone: 'livro' }, { value: 'OUTRO', label: 'Outro', icone: 'alvo' }];
@@ -131,26 +131,32 @@ function blocoReserva(rs, perfil, recarregar) {
     h('button', { class: 'btn', type: 'button', onclick: criar }, ico(tem ? 'editar' : 'mais'), tem ? 'Atualizar o valor da meta' : 'Criar meta de reserva')));
 }
 async function render(alvo, { perfil }) {
-  const topo = h('div', {}), lista = h('div', {}), recarregar = () => carregar();
+  const topo = h('div', {}), lista = h('div', {}), recarregar = () => carregar(true); let seq = 0;
+  estado.atualizarTela = recarregar;   // V1.9
   alvo.append(cabPagina('Metas', 'Viagem, troca de carro, reserva… Diga quanto e até quando: o app calcula quanto guardar por mês e acompanha o que vocês já separaram.',
     h('button', { class: 'btn', type: 'button', onclick: () => formMeta(perfil, null, recarregar) }, ico('mais'), 'Nova meta')), topo, lista);
-  async function carregar() {
-    limpar(lista).append(h('p', { class: 'carregando' }, 'Carregando…'));
-    const [r, rs] = await Promise.all([GET('/api/metas'), GET('/api/metas/reserva').catch(() => null)]), ativas = r.metas.filter(x => x.ativa), fechadas = r.metas.filter(x => !x.ativa); ultimo = r;
-    limpar(topo);
-    if (ativas.length) topo.append(h('div', { class: 'kpis' },
+  // V1.9: metas e reserva numa só ida; memória + conferência por trás
+  function carregar(silencioso) {
+    const n = ++seq, vivo = () => n === seq && lista.isConnected;
+    return lerTela(['/api/metas', '/api/metas/reserva'], ([r, rs]) => pintar(r, rs), { vivo, opcional: ['/api/metas/reserva'], carregando: silencioso ? null : () => trocar(lista, h('p', { class: 'carregando' }, 'Carregando…')) })
+      .catch(e => { if (vivo()) trocar(lista, h('div', { class: 'aviso erro' }, e.message)); });
+  }
+  function pintar(r, rs) {
+    const ativas = r.metas.filter(x => x.ativa), fechadas = r.metas.filter(x => !x.ativa); ultimo = r;
+    const pTopo = [], pLista = [];
+    if (ativas.length) pTopo.push(h('div', { class: 'kpis' },
       h('div', { class: 'kpi verde' }, h('div', { class: 'r' }, 'Falta guardar em ' + r.rotulo), h('div', { class: 'v' }, brl(r.total_falta_no_mes)), h('div', { class: 'd' }, `plano: ${brl(r.total_por_mes)} por mês em ${ativas.length} meta(s)`)),
       r.pessoas.slice().sort((a, b) => (a.email === perfil.email ? -1 : 0) - (b.email === perfil.email ? -1 : 0)).map((p, i) => h('div', { class: 'kpi' + (i === 1 ? ' b' : '') }, h('div', { class: 'r' }, (p.email === perfil.email ? 'Sua parte' : 'Parte de ' + primeiroNome(p.nome)) + ' que falta este mês'), h('div', { class: 'v' }, brl(p.falta_no_mes)),
         h('div', { class: 'd' }, `plano: ${brl(p.por_mes)} por mês` + (p.pct_renda != null ? ` · ${String(p.pct_renda).replace('.', ',')}% dos ganhos` : ''))))));
-    if (ativas.length && r.renda_total > 0) topo.append(h('div', { class: 'aviso ' + (r.total_por_mes <= r.capacidade_total ? 'ok' : 'atencao') },
+    if (ativas.length && r.renda_total > 0) pTopo.push(h('div', { class: 'aviso ' + (r.total_por_mes <= r.capacidade_total ? 'ok' : 'atencao') },
       r.total_por_mes <= r.capacidade_total ? ico('ok') : ico('alerta'), ` Ganhos de vocês: ${brl(r.renda_total)}/mês. Depois dos gastos (média dos últimos 3 meses), sobra em média ${brl(r.capacidade_total)}/mês — `,
       r.total_por_mes <= r.capacidade_total ? h('b', {}, `as metas (${brl(r.total_por_mes)}/mês) cabem no orçamento.`) : h('b', {}, `as metas pedem ${brl(r.total_por_mes)}/mês, ${brl(r.total_por_mes - r.capacidade_total)} acima do que costuma sobrar.`)));
-    else if (ativas.length && !(r.renda_total > 0)) topo.append(h('div', { class: 'aviso info' }, 'Cadastre os ganhos (menu Ganhos) para ver se as metas cabem no orçamento de vocês.'));
-    if (rs && rs.tem_dados) topo.append(blocoReserva(rs, perfil, recarregar));
-    limpar(lista);
-    if (!r.metas.length) { lista.append(h('div', { class: 'painel' }, h('div', { class: 'vazio' }, 'Nenhuma meta ainda. Crie a primeira — por exemplo, “Viagem de férias”: R$ 12.000 até dezembro do ano que vem.', h('div', { style: { marginTop: '12px' } }, h('button', { class: 'btn', type: 'button', onclick: () => formMeta(perfil, null, recarregar) }, ico('mais'), 'Nova meta'))))); return; }
-    lista.append(h('div', { class: 'metas' }, ativas.map(x => cartaoMeta(x, perfil, recarregar))));
-    if (fechadas.length) lista.append(h('details', { style: { marginTop: '16px' } }, h('summary', { style: { cursor: 'pointer', fontWeight: 600 } }, `Metas concluídas (${fechadas.length})`), h('div', { class: 'metas', style: { marginTop: '10px' } }, fechadas.map(x => cartaoMeta(x, perfil, recarregar)))));
+    else if (ativas.length && !(r.renda_total > 0)) pTopo.push(h('div', { class: 'aviso info' }, 'Cadastre os ganhos (menu Ganhos) para ver se as metas cabem no orçamento de vocês.'));
+    if (rs && rs.tem_dados) pTopo.push(blocoReserva(rs, perfil, recarregar));
+    if (!r.metas.length) { pLista.push(h('div', { class: 'painel' }, h('div', { class: 'vazio' }, 'Nenhuma meta ainda. Crie a primeira — por exemplo, “Viagem de férias”: R$ 12.000 até dezembro do ano que vem.', h('div', { style: { marginTop: '12px' } }, h('button', { class: 'btn', type: 'button', onclick: () => formMeta(perfil, null, recarregar) }, ico('mais'), 'Nova meta'))))); trocar(topo, pTopo); trocar(lista, pLista); return; }
+    pLista.push(h('div', { class: 'metas' }, ativas.map(x => cartaoMeta(x, perfil, recarregar))));
+    if (fechadas.length) pLista.push(h('details', { style: { marginTop: '16px' } }, h('summary', { style: { cursor: 'pointer', fontWeight: 600 } }, `Metas concluídas (${fechadas.length})`), h('div', { class: 'metas', style: { marginTop: '10px' } }, fechadas.map(x => cartaoMeta(x, perfil, recarregar)))));
+    trocar(topo, pTopo); trocar(lista, pLista);
   }
   await carregar();
 }

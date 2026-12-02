@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" sizes="167x167" href="icones/icone-167.png">
 <link rel="apple-touch-icon" sizes="152x152" href="icones/icone-152.png">
 <script>window.SITE_ESTATICO = true;</script>
-<script src="config.js?v=V1.8%20-%2030%2F11%2F2026"></script><meta name="referrer" content="no-referrer">
+<script src="config.js?v=V1.9%20-%2001%2F12%2F2026"></script><meta name="referrer" content="no-referrer">
 <title>Gestão Financeira</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -420,7 +420,7 @@ svg.ico{stroke-width:1.85}
 .painel .tabela-wrap{background:rgba(255,255,255,.45)}
 table.t th{background:rgba(244,248,248,.92);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
 table.t tfoot td{background:rgba(248,251,251,.95)}
-table.t tbody tr.clicavel:hover{background:rgba(14,77,91,.05)}
+@media (hover:hover){table.t tbody tr.clicavel:hover{background:rgba(14,77,91,.05)}}
 table.t td,table.t th{border-bottom-color:rgba(14,77,91,.08)}
 
 /* KPIs: tracinho colorido no lugar da borda superior */
@@ -698,9 +698,108 @@ input:focus,select:focus,textarea:focus{background:#fff;box-shadow:0 0 0 4px rgb
 .barra-selecao .chk-todas{display:flex;align-items:center;gap:6px;margin:0;font-size:13px;color:inherit;cursor:pointer}
 .chk-sel{width:18px;height:18px;cursor:pointer}
 .sel-rot{display:inline-flex;align-items:center;gap:8px;margin:0;cursor:pointer;color:var(--tinta-2);font-size:13px}.so-cel{display:none}
-.cm .sel-rot .so-cel,.cm .sel-rot.so-cel{display:inline}.cm table.t td:has(.sel-rot){justify-content:flex-start;padding-bottom:4px;border-bottom:1px dashed var(--linha)}
+@media (max-width:700px){.cm .sel-rot .so-cel,.cm .sel-rot.so-cel{display:inline}.cm table.t td:has(.sel-rot){justify-content:flex-start;padding-bottom:4px;border-bottom:1px dashed var(--linha)}}
 .chip.virada{background:var(--ambar-bg);color:var(--ambar);border-color:#F2D9A8}
 .lista-exclusao{margin:8px 0 10px 18px;padding:0;line-height:1.6}
+
+/* ===== V1.9: agilidade ===== */
+/* linha que acabou de ser salva */
+@keyframes realce{0%{background:#FFF3C9;box-shadow:inset 3px 0 0 var(--ambar)}70%{background:#FFF8E1;box-shadow:inset 3px 0 0 var(--ambar)}100%{background:transparent;box-shadow:none}}
+tr.realce td,tr.realce,.realce{animation:realce 2.6s ease-out}
+@media (prefers-reduced-motion:reduce){tr.realce td,tr.realce,.realce{animation:none;background:#FFF8E1}}
+/* tabela: faixa por dia com o total do dia */
+table.t tr.grupo td{background:var(--papel,#F6F8FA);padding:6px 12px;font-size:12px;font-weight:700;color:var(--tinta-2);text-transform:none;border-bottom:1px solid var(--linha)}
+table.t tr.grupo .grupo-cab{display:flex;justify-content:space-between;gap:10px}
+table.t tr.grupo .grupo-tot{font-variant-numeric:tabular-nums;color:var(--tinta-3);font-weight:600}
+table.t td.resumo-cel{display:none}
+/* linha resumida (celular) */
+.lin{display:flex;flex-direction:column;gap:2px;width:100%}
+.lin-a{display:flex;justify-content:space-between;align-items:baseline;gap:10px}.lin-a b{font-size:14.5px;font-weight:600;overflow-wrap:anywhere;text-align:left}
+.lin-v{font-weight:700;font-size:15px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.lin-b{display:flex;justify-content:space-between;gap:10px;font-size:12px;color:var(--tinta-3);text-align:left}
+.lin-deve{white-space:nowrap;color:var(--ambar,#B26B00)}
+.lin-c{display:flex;gap:6px;flex-wrap:wrap;margin-top:3px}
+.lin-sel{display:flex;gap:10px;align-items:flex-start}.lin-sel>.lin{flex:1;min-width:0}
+.lin-b .chk-dividir{display:inline-flex;align-items:center;gap:4px;margin:0;font-size:12px;color:var(--tinta-2);white-space:nowrap}.lin-b .chk-dividir input{width:16px;height:16px;min-height:0}
+.lin-b .chk-dividir .so-cel{display:inline}
+/* cabeçalho: ⓘ e ⋯ (só no celular) */
+.btn-info{display:none;border:0;background:transparent;color:var(--tinta-3);padding:4px;margin-left:6px;vertical-align:middle;cursor:pointer;border-radius:50%;min-height:0}
+.btn-info .ico{width:20px;height:20px}
+.btn.mais-acoes{display:none}
+/* menu ⋯ */
+.menu-fundo{position:fixed;inset:0;background:rgba(15,25,35,.35);z-index:80;display:flex;align-items:flex-end;justify-content:center}
+.menu-folha{background:#fff;width:100%;max-width:520px;border-radius:16px 16px 0 0;padding:8px 8px calc(10px + env(safe-area-inset-bottom));box-shadow:0 -8px 30px rgba(0,0,0,.15);display:flex;flex-direction:column}
+.menu-item{display:flex;align-items:center;gap:12px;border:0;background:transparent;text-align:left;padding:14px 14px;font-size:15px;border-radius:10px;cursor:pointer;color:var(--tinta)}
+.menu-item:hover,.menu-item:focus{background:var(--acento-claro);outline:none}.menu-item .ico{width:20px;height:20px;color:var(--acento)}
+.menu-item.cancelar{justify-content:center;color:var(--tinta-3);border-top:1px solid var(--linha);border-radius:0;margin-top:4px}
+/* filtros */
+.barra-filtro .filtro-mais{display:none}.barra-filtro .filtro-sel{display:contents}
+.barra-filtro .filtro-mais.ativo{border-color:var(--acento);color:var(--acento)}
+/* data com atalhos */
+.campo-data{display:flex;flex-direction:column;gap:6px}
+.atalhos-data{display:flex;gap:6px;flex-wrap:wrap}
+.chip-data{border:1px solid var(--linha-forte);background:#fff;border-radius:999px;padding:3px 10px;font-size:12px;cursor:pointer;color:var(--tinta-2);min-height:0}
+.chip-data.ativo{background:var(--acento);border-color:var(--acento);color:#fff}
+/* completar pela descrição */
+.ac-caixa{position:relative}
+.autocompletar{list-style:none;margin:4px 0 0;padding:4px;border:1px solid var(--linha-forte);border-radius:10px;background:#fff;box-shadow:0 8px 24px rgba(0,0,0,.08);max-height:240px;overflow:auto}
+.autocompletar li{display:flex;flex-direction:column;padding:8px 10px;border-radius:8px;cursor:pointer}
+.autocompletar li b{font-weight:600;font-size:14px}.autocompletar li small{color:var(--tinta-3);font-size:12px}
+.autocompletar li:hover,.autocompletar li.ativo{background:var(--acento-claro)}
+/* o que já foi lançado nesta janela */
+.feitos{display:flex;flex-direction:column;gap:4px;margin:10px 0 0}.feitos:empty{display:none}
+.feito{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--verde);background:var(--verde-bg);border-radius:8px;padding:6px 10px}.feito .ico{width:16px;height:16px}
+/* valor com conta (45,90+12) */
+input.com-conta{font-family:ui-monospace,Menlo,monospace;background:#FFFBEA}
+/* últimos lançamentos (Início) */
+.ultimos{display:flex;flex-direction:column}
+.ult{display:flex;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--linha)}.ult:last-child{border-bottom:0}
+.ult .ult-ico{flex:0 0 34px;height:34px;border-radius:10px;display:flex;align-items:center;justify-content:center;background:var(--acento-claro);color:var(--acento)}
+.ult .ult-ico.pix{background:#E7F6F3;color:#0E7C66}.ult .ult-ico .ico{width:18px;height:18px}
+.ult .ult-txt{flex:1;min-width:0}.ult .ult-txt b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ult .ult-txt small{display:block;color:var(--tinta-3);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ult .ult-v{font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+.ult .acoes-linha{flex-wrap:nowrap;gap:4px}
+
+@media (max-width:700px){
+  /* cabeçalho compacto: o texto explicativo vira ⓘ; mês, ação principal e ⋯ numa linha só */
+  .cab-pagina{margin-bottom:12px;gap:10px}
+  .cab-pagina h1{font-size:23px}
+  .cab-pagina.com-texto>div:first-child>p{display:none}
+  .cab-pagina.info-aberta>div:first-child>p{display:block;margin-top:6px;font-size:13.5px;background:var(--acento-claro);border-radius:10px;padding:10px 12px}
+  .btn-info{display:inline-flex}
+  .cab-pagina>.acoes-linha.com-mais{width:100%;flex-wrap:nowrap}
+  .acoes-linha.com-mais>.btn.sec:not(.mais-acoes):not(.fica){display:none}
+  .acoes-linha.com-mais>.btn .txt-longo{display:none}
+  .acoes-linha.com-mais>.btn.mais-acoes{display:inline-flex;flex:0 0 auto;padding-left:12px;padding-right:12px}
+  .cab-pagina>.acoes-linha.com-mais>.seletor-mes{flex:1 1 auto;min-width:0}
+  .cab-pagina>.acoes-linha.com-mais>.seletor-mes .rot span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .cab-pagina>.acoes-linha.com-mais>.seletor-mes .hoje{display:none}
+  .cab-pagina>.acoes-linha.com-mais>.seletor-mes .rot{min-width:0;flex:1 1 auto;padding:0 2px;font-size:13.5px}
+  .cab-pagina>.acoes-linha.com-mais>.seletor-mes button{width:30px}
+  .cab-pagina>.acoes-linha.com-mais>.btn:not(.sec){flex:0 0 auto;padding-left:12px;padding-right:12px}
+  .titulo-painel .acoes-linha.com-mais{width:100%;flex-wrap:nowrap}
+  .titulo-painel .acoes-linha.com-mais>.btn{flex:0 1 auto;min-width:0;padding-left:12px;padding-right:12px;white-space:nowrap}
+  /* cartões deslizam para o lado (cabem mais na tela) */
+  .cartoes-lista{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:10px;padding-bottom:4px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+  .cartoes-lista::-webkit-scrollbar{display:none}
+  .cartoes-lista .cartao{flex:0 0 72%;scroll-snap-align:start}
+  /* filtros: busca à vista; categoria e divisão atrás de "Filtros" */
+  .barra-filtro .filtro-mais{display:inline-flex}
+  .barra-filtro .filtro-sel{display:none;width:100%;gap:8px}
+  .barra-filtro.aberta .filtro-sel{display:flex}
+  .barra-filtro .filtro-sel select{flex:1 1 0;min-width:0}
+  .barra-filtro input.filtro-txt{min-width:0}
+  /* lista: faixa do dia e linha resumida */
+  .cm table.t tbody tr.grupo{background:transparent;border:0;padding:10px 2px 4px;margin:0}
+  .cm table.t tbody tr.grupo td{display:block;background:transparent;border:0;padding:0;font-size:12.5px;text-align:left}
+  .cm table.t tbody tr.grupo td::before{content:none}
+  .cm.com-resumo table.t tbody tr:not(.grupo)>td:not(.resumo-cel){display:none}
+  .cm.com-resumo table.t tbody tr:not(.grupo){padding:10px 12px;gap:0}
+  .cm.com-resumo table.t td.resumo-cel{display:block;text-align:left;font-size:13px}
+  .cm.com-resumo table.t td.resumo-cel::before{content:none}
+  .ult .acoes-linha .btn{padding:6px 8px}
+}
 </style>
 
 </head>
@@ -748,7 +847,7 @@ window.SPLASH = (function () {
   };
 })()</script>
 <div id="app"></div><div id="toasts" aria-live="polite"></div>
-<script>window.APP_VERSAO = 'V1.8 - 30/11/2026';</script>
+<script>window.APP_VERSAO = 'V1.9 - 01/12/2026';</script>
 <script>
 window.__erros = []; window.addEventListener('error', function (e) {
   try {
@@ -804,8 +903,20 @@ const semAcento = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').
 const iniciais = nome => String(nome || '').split(' ').filter(Boolean).slice(0, 2).map(s => s[0]).join('').toUpperCase();
 const primeiroNome = nome => String(nome || '').trim().split(/\s+/)[0] || '';
 /** "1.234,56" | "1234,56" | "1234.56" | 1234.56 → número (NaN se inválido) */
+// V1.9: valor com conta — "45,90+12" vira 57,90 e "3x12,50" vira 37,50 (somar, multiplicar e dividir; o "-" continua sendo estorno)
+const TEM_CONTA = /\d\s*[+*x×/]\s*[\d,.]/i;
+function avaliarConta(txt) {
+  const s = String(txt || '').replace(/[R$\s]/g, '').replace(/×/g, 'x').replace(/[+*x/]+$/i, ''), neg = /[-−]/.test(s);   // "12+" (sinal solto no fim) vale 12
+  const partes = s.replace(/[-−]/g, '').split(/([+*x/])/i).filter(p => p !== ''); if (!partes.length) return NaN;
+  const num = p => lerValor(p); let termos = [], atual = num(partes[0]), i = 1;
+  while (i < partes.length) { const op = partes[i].toLowerCase(), b = num(partes[i + 1] || ''); if (isNaN(b)) return NaN;
+    if (op === '+') { termos.push(atual); atual = b; } else if (op === '*' || op === 'x') atual *= b; else if (op === '/') { if (!b) return NaN; atual /= b; } i += 2; }
+  termos.push(atual); const tot = termos.reduce((a, x) => a + x, 0); if (isNaN(tot)) return NaN;
+  const r = Math.round(tot * 100) / 100; return neg ? -r : r;
+}
 function lerValor(v) {
-  if (typeof v === 'number') return v; let s = String(v || '').trim().replace(/[R$\s]/g, ''); if (!s) return NaN;
+  if (typeof v === 'number') return v; if (TEM_CONTA.test(String(v || ''))) return avaliarConta(v);
+  let s = String(v || '').trim().replace(/[R$\s]/g, ''); if (!s) return NaN;
   const neg = /^[-−]/.test(s); s = s.replace(/^[-−]/, '');
   if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.'); else if (!/^\d+\.\d{1,2}$/.test(s)) s = s.replace(/\./g, '');
   const n = Number(s); return isNaN(n) ? NaN : (neg ? -n : n);
@@ -822,12 +933,22 @@ function mascararMoeda(el) {
   el.value = (neg ? '-' : '') + int + ',' + c.slice(-2);
   try { el.setSelectionRange(el.value.length, el.value.length); } catch (e) { /* alguns tipos não aceitam */ }
 }
-document.addEventListener('input', ev => { const el = ev.target; if (el && el.matches && el.matches('input[inputmode=decimal]:not([data-livre])')) mascararMoeda(el); }, true);
+const ehCampoValor = el => el && el.matches && el.matches('input[inputmode=decimal]:not([data-livre])');
+document.addEventListener('input', ev => { const el = ev.target; if (!ehCampoValor(el)) return; if (/[+*x×/]/i.test(el.value)) { el.classList.add('com-conta'); return; } el.classList.remove('com-conta'); mascararMoeda(el); }, true);
+// a conta vira o resultado ao sair do campo ou ao apertar Enter (antes de o Enter salvar)
+function fecharConta(el) {
+  if (!ehCampoValor(el) || !/[+*x×/]/i.test(el.value)) return; const r = avaliarConta(el.value); el.classList.remove('com-conta');
+  el.value = isNaN(r) ? '' : (r < 0 ? '-' : '') + Math.abs(r).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true }));
+}
+document.addEventListener('focusout', ev => fecharConta(ev.target), true);
+document.addEventListener('keydown', ev => { if (ev.key === 'Enter') fecharConta(ev.target); }, true);
 // V1.2 (do SIG V6.8): o calendário dos campos de data só oferece datas possíveis (2010 a 2100) — o servidor também confere
 document.addEventListener('focusin', ev => { const el = ev.target; if (el && el.tagName === 'INPUT' && (el.type === 'date' || el.type === 'month')) { const d = el.type === 'date'; if (!el.min) el.min = d ? '2010-01-01' : '2010-01'; if (!el.max) el.max = d ? '2100-12-31' : '2100-12'; } }, true);
 const valorEdicao = n => n == null || n === '' ? '' : Number(n).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 const ICONES = {
+  filtro: 'M3 5h18l-7 8v6l-4 2v-8L3 5z', pontos: 'M5 12h.01M12 12h.01M19 12h.01', voltar: 'M9 14L4 9l5-5M4 9h11a5 5 0 010 10h-3',
   home: 'M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10',
   cartao: 'M3 6a2 2 0 012-2h14a2 2 0 012 2v12a2 2 0 01-2 2H5a2 2 0 01-2-2zM3 10h18M7 15h4',
   pix: 'M12 3l9 9-9 9-9-9zM8 12h8',
@@ -868,7 +989,7 @@ function ico(nome, extra) {
   const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', 'ico' + (extra ? ' ' + extra : '')); s.setAttribute('aria-hidden', 'true');
   const p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); p.setAttribute('d', ICONES[nome] || ICONES.info); s.append(p); return s;
 }
-return { h, limpar, fmtData, fmtDataCurta, fmtN, brl, modoDiscreto, definirDiscreto, hoje, mesReferencia, definirMesReferencia, DIA_VIRADA, MESES, cap, rotuloMes, rotuloMesCurto, somarMeses, qs, semAcento, iniciais, primeiroNome, lerValor, valorEdicao, ico };
+return { avaliarConta, h, limpar, fmtData, fmtDataCurta, fmtN, brl, modoDiscreto, definirDiscreto, hoje, mesReferencia, definirMesReferencia, DIA_VIRADA, MESES, cap, rotuloMes, rotuloMesCurto, somarMeses, qs, semAcento, iniciais, primeiroNome, lerValor, valorEdicao, ico };
 })();
 </script>
 <script>/* api */
@@ -978,8 +1099,26 @@ function mostrarIndicador(mais) {
   }, 250);
   else if (indicador) indicador.remove();
 }
+// ---------- V1.9: memória das leituras ----------
+// Cada leitura fica guardada pelo endereço. A tela mostra NA HORA o que já foi visto e confere com o servidor por trás.
+// Toda gravação leva junto as leituras da tela aberta ("depois"): a resposta já traz a tela atualizada (uma ida ao servidor só).
+const memoria = new Map(); let versaoMem = 0; const FRESCO_MS = 20000, MAX_MEM = 80;
+const NAO_GUARDA = /^\/api\/(auth\/|eu\b|config\b|varios\b|exportar|avisos\/hoje|notificacoes|historico\?)/;
+// compara sem ligar para a ordem das chaves nem para vazio × null (a memória do servidor e a planilha diferem nisso)
+const canonico = d => JSON.stringify(d, (k, v) => v === null || v === '' ? undefined : (v && typeof v === 'object' && !Array.isArray(v) ? Object.keys(v).sort().reduce((a, x) => (a[x] = v[x], a), {}) : v));
+const copia = d => d == null || typeof d !== 'object' ? d : (typeof structuredClone === 'function' ? structuredClone(d) : JSON.parse(JSON.stringify(d)));
+function lembrar(u, d, v) { if (NAO_GUARDA.test(u)) return; memoria.delete(u); memoria.set(u, { d, t: Date.now(), v: v == null ? versaoMem : v, c: canonico(d) }); while (memoria.size > MAX_MEM) memoria.delete(memoria.keys().next().value); }
+const fresca = m => !!m && m.v === versaoMem && Date.now() - m.t < FRESCO_MS;
+function esquecerMemoria() { memoria.clear(); versaoMem++; }
+// o que a tela aberta lê, por parte da tela (ex.: a lista e a fatura escolhida) — vai junto com cada gravação
+const partesTela = new Map();
+function novaTela() { partesTela.clear(); estado.atualizarTela = null; }
+const leiturasDaTela = () => [...new Set([].concat(...partesTela.values()))].slice(0, 10);
+
 const emAndamento = new Map();
 function api(metodo, url, corpo, opcoes = {}) {
+  // gravação: leva junto as leituras da tela aberta (menos login/sessão e gravações de fundo)
+  if (metodo !== 'GET' && opcoes.depois === undefined && !opcoes.silencioso && !/^\/api\/auth\//.test(url)) opcoes = Object.assign({}, opcoes, { depois: leiturasDaTela() });
   if (metodo === 'GET' || opcoes.silencioso) return apiBase(metodo, url, corpo, opcoes);   // silencioso (V1.3): gravação de fundo, sem "Processando…"
   const chave = metodo + ' ' + url + ' ' + JSON.stringify(corpo === undefined ? null : corpo) + ' ' + (opcoes.raw ? opcoes.raw.length + ':' + opcoes.raw.slice(0, 64) : '');
   if (emAndamento.has(chave)) return emAndamento.get(chave); // clique duplo que escapou: não grava duas vezes
@@ -989,14 +1128,65 @@ function api(metodo, url, corpo, opcoes = {}) {
 }
 async function apiBase(metodo, url, corpo, opcoes = {}) {
   const req = { m: metodo, u: url, t: lerSessao() }; if (corpo !== undefined) req.b = corpo; if (opcoes.raw) req.raw = opcoes.raw;
-  const r = await rpc(req);
+  if (metodo !== 'GET' && opcoes.depois && opcoes.depois.length) req.depois = opcoes.depois;
+  const v0 = versaoMem, r = await rpc(req);
   if (!r || typeof r.s !== 'number') throw new ErroApi('Resposta inesperada do servidor.', 500);
   if (r.s === 401 && !opcoes.jaRetomou && !/^\/api\/auth\//.test(url) && await retomarSilencioso()) return apiBase(metodo, url, corpo, Object.assign({}, opcoes, { jaRetomou: true }));
-  if (r.s >= 400) { if (r.s === 401 && !opcoes.semRedirecionar && estado.perfil) { estado.perfil = null; definirSessao(''); aoExpirar(); } throw new ErroApi((r.d && r.d.erro) || 'Erro inesperado.', r.s, r.d); }
+  if (r.s >= 400) { if (r.s === 401 && !opcoes.semRedirecionar && estado.perfil) { estado.perfil = null; definirSessao(''); esquecerMemoria(); aoExpirar(); } throw new ErroApi((r.d && r.d.erro) || 'Erro inesperado.', r.s, r.d); }
   if (r.d && r.d.sessao) definirSessao(r.d.sessao);
+  if (metodo === 'GET') { if (!opcoes.bruto && corpo === undefined) lembrar(url, r.d, v0); }
+  else if (/^\/api\/(auth\/|cadastro)/.test(url)) esquecerMemoria();   // entrou, saiu ou trocou de conta: nada do que estava na memória vale
+  else {   // gravou: o que estava na memória pode ter mudado; o que veio junto ("depois") já é o novo
+    versaoMem++; if (Array.isArray(r.x) && req.depois) r.x.forEach((x, i) => { if (x && x.s === 200) lembrar(req.depois[i], x.d); });
+  }
   return opcoes.bruto ? r : r.d;
 }
-const GET = (u, o) => api('GET', u, undefined, o);
+/** Leitura. Se a mesma leitura foi feita há pouco (e nada foi gravado desde então), vem da memória, sem ir ao servidor. */
+const GET = (u, o = {}) => { if (!o.forcar && !NAO_GUARDA.test(u)) { const m = memoria.get(u); if (fresca(m)) return Promise.resolve(copia(m.d)); } return api('GET', u, undefined, o); };
+/** Várias leituras numa só ida ao servidor. Devolve [{ ok, d, erro }] na mesma ordem. Servidor antigo (sem o lote): uma a uma. */
+let semLote = false;
+async function lerVarios(urls) {
+  if (urls.length === 1 || semLote) return Promise.all(urls.map(u => api('GET', u).then(d => ({ ok: true, d }), erro => ({ ok: false, erro }))));
+  const v0 = versaoMem; let r;
+  try { r = await api('GET', '/api/varios', { urls }); }
+  catch (e) { if (e && (e.status === 404 || e.status === 400)) { semLote = true; return lerVarios(urls); } throw e; }
+  return r.r.map((x, i) => { if (x.s === 200) { lembrar(urls[i], x.d, v0); return { ok: true, d: x.d }; } return { ok: false, erro: new ErroApi((x.d && x.d.erro) || 'Erro inesperado.', x.s, x.d) }; });
+}
+/**
+ * V1.9: lê o que uma tela (ou parte dela) mostra e chama pintar(dados, info).
+ *  • já visto: pinta NA HORA com a memória e confere por trás — só pinta de novo se algo mudou;
+ *  • nunca visto: chama op.carregando() (o "Carregando…") e pinta quando chegar.
+ * op: { parte, vivo() (a tela ainda é a mesma?), carregando(), opcional: [urls que podem falhar], vizinhos (pré-carrega o mês anterior e o seguinte) }
+ */
+async function lerTela(urls, pintar, op = {}) {
+  urls = urls.filter(Boolean); partesTela.set(op.parte || 'principal', urls);
+  const vivo = op.vivo || (() => true), mems = urls.map(u => memoria.get(u)), opc = op.opcional || [];
+  const conferir = async pintado => {
+    let rs; try { rs = await lerVarios(urls); } catch (e) { if (pintado !== null) return; throw e; }
+    if (!vivo()) return;
+    const falha = rs.find((x, i) => !x.ok && !opc.includes(urls[i]));
+    if (falha) { if (pintado !== null) return; throw falha.erro; }
+    const novo = rs.map(x => x.ok ? canonico(x.d) : '').join('\n');
+    if (novo !== pintado) await pintar(rs.map(x => x.ok ? x.d : null), { atualizacao: pintado !== null });
+    preCarregar(urls, op);
+  };
+  if (mems.every(Boolean)) {
+    const pintado = mems.map(m => m.c).join('\n'); await pintar(mems.map(m => copia(m.d)), { daMemoria: true });
+    if (mems.every(fresca)) preCarregar(urls, op); else conferir(pintado).catch(() => {});
+    return;
+  }
+  if (op.carregando) op.carregando();
+  await conferir(null);
+}
+let preCarregando = null;
+function preCarregar(urls, op) {
+  if (!op.vizinhos) return; clearTimeout(preCarregando);
+  preCarregando = setTimeout(() => {
+    if (document.hidden || (op.vivo && !op.vivo())) return; const alvos = [];
+    urls.forEach(u => { const m = u.match(/([?&]mes=)(\d{4}-\d{2})/); if (!m) return; [-1, 1].forEach(d => { const x = u.replace(m[0], m[1] + __m_util.somarMeses(m[2], d)); if (!memoria.has(x)) alvos.push(x); }); });
+    if (alvos.length) lerVarios([...new Set(alvos)].slice(0, 10)).catch(() => {});
+  }, 1500);
+}
 const POST = (u, b, o) => api('POST', u, b === undefined ? {} : b, o || {});
 /** Lê um arquivo do computador/celular como base64 (para enviar o PDF da fatura). */
 const lerArquivoBase64 = arq => new Promise((ok, falha) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(',')[1] || ''); fr.onerror = () => falha(new ErroApi('Não foi possível ler o arquivo.', 0)); fr.readAsDataURL(arq); });
@@ -1032,13 +1222,13 @@ async function baixar(url, nomePadrao) {
   const r = await api('GET', url, undefined, { bruto: true }); if (!r.f) throw new ErroApi('O servidor não devolveu o arquivo.', 500);
   salvarArquivo(blobDe(r.f), r.f.nome || nomePadrao);
 }
-async function carregarDominios(forcar) { if (!estado.dominios || forcar) estado.dominios = await GET('/api/dominios'); return estado.dominios; }
-return { ErroApi, estado, definirAoExpirar, api, GET, POST, PUT, DEL, baixar, salvarArquivo, carregarDominios, lerArquivoBase64, definirSessao, lerSessao, lerManter, definirManter, retomarSilencioso };
+async function carregarDominios(forcar) { if (!estado.dominios || forcar) estado.dominios = await GET('/api/dominios', { forcar: !!forcar }); return estado.dominios; }
+return { lerTela, lerVarios, novaTela, esquecerMemoria, ErroApi, estado, definirAoExpirar, api, GET, POST, PUT, DEL, baixar, salvarArquivo, carregarDominios, lerArquivoBase64, definirSessao, lerSessao, lerManter, definirManter, retomarSilencioso };
 })();
 </script>
 <script>/* ui */
 const __m_ui = (() => {
-const { h, ico, limpar, rotuloMes, somarMeses, hoje, mesReferencia, DIA_VIRADA } = __m_util;
+const { h, ico, limpar, rotuloMes, somarMeses, hoje, mesReferencia, DIA_VIRADA, brl } = __m_util;
 const { estado } = __m_api;
 function toast(msg, erro) { const t = h('div', { class: 'toast' + (erro ? ' erro' : ''), role: erro ? 'alert' : 'status' }, msg); document.getElementById('toasts').append(t); setTimeout(() => t.remove(), erro ? 7000 : 3800); }
 /** V1.5: aviso com um botão (ex.: "Desfazer"), que fica ~10 s na tela. */
@@ -1050,7 +1240,7 @@ function toastAcao(msg, rotulo, acao, ms = 10000) {
 /** V1.5: depois de excluir, oferece "Desfazer" por alguns segundos (o servidor guarda o registro por 15 min). */
 function aposExcluir(r, msg, aoMudar) {
   if (!r || !r.desfazer) { toast(msg); return; }
-  toastAcao(msg, 'Desfazer', async () => { const x = await __m_api.POST('/api/desfazer', { token: r.desfazer }); toast(x.mensagem || 'Restaurado.'); __m_api.carregarDominios(true); aoMudar && aoMudar(); });
+  toastAcao(msg, 'Desfazer', async () => { const x = await __m_api.POST('/api/desfazer', { token: r.desfazer }); toast(x.mensagem || 'Restaurado.'); if (!x.tabela || /cart|lote/.test(x.tabela)) __m_api.carregarDominios(true); aoMudar && aoMudar(); });   // V1.9: as listas do formulário só mudam se um cartão voltou
 }
 /** Mesmas regras do servidor para comparar descrições (sem acento, sem números e palavras como "compra", "pix", "parc"). */
 const PARAR_ = new Set('parc parcela de da do das dos em e com pg pag pagto pagamento compra pix transferencia transf enviado enviada recebido debito credito cartao ltda sa me eireli br www online loja no na para ao a o'.split(' '));
@@ -1073,15 +1263,21 @@ function ligarSugestao(desc, caixaCat, dom) {
  * V1.5: filtros de uma lista (texto, categoria, divisão e quem pagou), com o total do que está filtrado.
  * aoMudar() redesenha a lista; aplicar(itens) devolve os itens que passam.
  */
-function barraFiltro({ itens, campos = {}, perfil, aoMudar }) {
-  const txt = h('input', { type: 'search', placeholder: 'Filtrar por descrição…', 'aria-label': 'Filtrar por descrição', class: 'filtro-txt' });
-  const cats = [...new Set(itens.map(i => i.categoria || '').filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
-  const cat = h('select', { 'aria-label': 'Categoria' }, h('option', { value: '' }, 'Todas as categorias'), cats.map(c => h('option', { value: c }, c)), itens.some(i => !i.categoria) ? h('option', { value: '__sem' }, 'Sem categoria') : null);
-  const div = h('select', { 'aria-label': 'Divisão' }, h('option', { value: '' }, 'Todas as divisões'), h('option', { value: 'DIVIDIDO' }, 'Divididos'), h('option', { value: 'INDIVIDUAL' }, 'Individuais'), h('option', { value: 'OUTRO' }, 'Todo do outro'));
+function barraFiltro({ itens, campos = {}, perfil, aoMudar, guardar = {} }) {
+  // V1.9: "guardar" é um objeto da tela — o filtro continua o mesmo quando a lista se atualiza (ex.: depois de lançar algo)
+  const txt = h('input', { type: 'search', placeholder: 'Filtrar por descrição…', 'aria-label': 'Filtrar por descrição', class: 'filtro-txt', 'data-k': 'f-txt', value: guardar.txt || '' });
+  const cats = [...new Set(itens.map(i => i.categoria || '').filter(Boolean).concat(guardar.cat && guardar.cat !== '__sem' ? [guardar.cat] : []))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  const cat = h('select', { 'aria-label': 'Categoria', 'data-k': 'f-cat' }, h('option', { value: '' }, 'Todas as categorias'), cats.map(c => h('option', { value: c }, c)), itens.some(i => !i.categoria) || guardar.cat === '__sem' ? h('option', { value: '__sem' }, 'Sem categoria') : null);
+  const div = h('select', { 'aria-label': 'Divisão', 'data-k': 'f-div' }, h('option', { value: '' }, 'Todas as divisões'), h('option', { value: 'DIVIDIDO' }, 'Divididos'), h('option', { value: 'INDIVIDUAL' }, 'Individuais'), h('option', { value: 'OUTRO' }, 'Todo do outro'));
+  cat.value = guardar.cat || ''; div.value = guardar.div || '';
   const limparBt = h('button', { type: 'button', class: 'btn sec mini oculto', onclick: () => { txt.value = ''; cat.value = ''; div.value = ''; mudou(); } }, ico('x'), 'Limpar');
-  let t = null; const mudou = () => { limparBt.classList.toggle('oculto', !(txt.value || cat.value || div.value)); aoMudar(); };
+  // V1.9: no celular, categoria e divisão ficam atrás de "Filtros", que mostra quantos estão ativos
+  const btMais = h('button', { type: 'button', class: 'btn sec mini filtro-mais', 'data-k': 'f-mais', onclick: () => { guardar.aberta = !guardar.aberta; pintarMais(); } });
+  const pintarMais = () => { const n = (cat.value ? 1 : 0) + (div.value ? 1 : 0); btMais.replaceChildren(ico('filtro'), n ? 'Filtros · ' + n : 'Filtros'); btMais.classList.toggle('ativo', !!n); btMais.setAttribute('aria-expanded', String(!!guardar.aberta)); el.classList.toggle('aberta', !!guardar.aberta); };
+  let t = null; const mudou = () => { guardar.txt = txt.value; guardar.cat = cat.value; guardar.div = div.value; limparBt.classList.toggle('oculto', !(txt.value || cat.value || div.value)); pintarMais(); aoMudar(); };
   txt.addEventListener('input', () => { clearTimeout(t); t = setTimeout(mudou, 200); }); cat.addEventListener('change', mudou); div.addEventListener('change', mudou);
-  const el = h('div', { class: 'barra-filtro' }, ico('lupa'), txt, cats.length ? cat : null, campos.divisao === false ? null : div, limparBt);
+  const el = h('div', { class: 'barra-filtro' }, ico('lupa'), txt, btMais, h('div', { class: 'filtro-sel' }, cats.length ? cat : null, campos.divisao === false ? null : div), limparBt);
+  limparBt.classList.toggle('oculto', !(txt.value || cat.value || div.value)); pintarMais();
   const ativo = () => !!(txt.value || cat.value || div.value);
   const aplicar = l => {
     const tk = chaveDesc(txt.value), bruto = txt.value.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -1096,10 +1292,10 @@ function barraFiltro({ itens, campos = {}, perfil, aoMudar }) {
 }
 
 /** Janela modal. corpo: Node. botoes: [{texto, classe, onclick(fechar)}]. Devolve {fechar, el}. */
-function modal({ titulo, corpo, botoes = [], larga = false, aoFechar }) {
+function modal({ titulo, corpo, botoes = [], larga = false, aoFechar, enterSalva = true }) {
   const anterior = document.activeElement;
   const fundo = h('div', { class: 'modal-fundo', role: 'dialog', 'aria-modal': 'true', 'aria-label': titulo });
-  const fechar = () => { fundo.remove(); document.removeEventListener('keydown', esc); if (anterior && anterior.focus) anterior.focus(); if (aoFechar) aoFechar(); };
+  const fechar = () => { fundo.remove(); document.removeEventListener('keydown', esc); if (anterior && anterior.focus) anterior.focus({ preventScroll: true }); if (aoFechar) aoFechar(); };   // V1.9: devolver o foco não rola a tela
   // janela com formulário: clique fora NÃO fecha; Esc ou "X" com algo preenchido pede confirmação antes de descartar
   const formulario = !!(corpo && corpo.querySelector && corpo.querySelector('input:not([type=checkbox]):not([type=radio]),textarea,select'));
   let sujo = false;
@@ -1108,12 +1304,20 @@ function modal({ titulo, corpo, botoes = [], larga = false, aoFechar }) {
   const esc = e => { if (e.key === 'Escape' && noTopo()) { e.stopPropagation(); fecharPedindo(); } };
   document.addEventListener('keydown', esc);
   // botões da janela: enquanto a ação (ex.: Salvar) não termina, um novo clique no mesmo botão é ignorado
-  const rodape = botoes.length ? h('footer', {}, botoes.map(b => h('button', { class: 'btn ' + (b.classe || ''), type: 'button', onclick: ev => {
+  const rodape = botoes.length ? h('footer', {}, botoes.map(b => h('button', { class: 'btn ' + (b.classe || ''), type: 'button', 'data-atalho': b.atalho ? '1' : null, title: b.titulo || null, onclick: ev => {
     const btn = ev.currentTarget; if (btn.dataset.rodando) return;
     const r = b.onclick(fechar, ev); if (r && typeof r.then === 'function') { btn.dataset.rodando = '1'; r.then(() => {}, () => {}).then(() => { delete btn.dataset.rodando; }); }
   } }, b.texto))) : null;
   fundo.append(h('div', { class: 'modal' + (larga ? ' larga' : '') }, h('header', {}, h('h2', {}, titulo), h('button', { class: 'btn sec mini', type: 'button', 'aria-label': 'Fechar', onclick: fecharPedindo }, ico('x'))), h('div', { class: 'corpo' }, corpo), rodape));
   fundo.addEventListener('input', () => { sujo = true; }); fundo.addEventListener('change', () => { sujo = true; });
+  // V1.9: Enter num campo salva (o botão principal: o último que não é secundário nem de perigo); Ctrl/Shift+Enter usa o marcado com "atalho"
+  if (formulario && enterSalva && rodape) fundo.addEventListener('keydown', e => {
+    if (e.key !== 'Enter' || e.defaultPrevented || e.isComposing || !noTopo()) return; const t = e.target;
+    if (!t || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.tagName === 'BUTTON' || (t.tagName === 'INPUT' && /^(checkbox|radio|file|button|submit)$/.test(t.type))) return;
+    const bts = [...rodape.querySelectorAll('button')], atalho = (e.ctrlKey || e.shiftKey || e.metaKey) ? bts.find(b => b.dataset.atalho) : null;
+    const alvo = atalho || [...bts].reverse().find(b => !b.classList.contains('sec') && !b.classList.contains('perigo')); if (!alvo || alvo.disabled) return;
+    e.preventDefault(); alvo.click();
+  });
   const aberto = Date.now();
   fundo.addEventListener('mousedown', e => {
     if (e.target !== fundo) return;
@@ -1123,7 +1327,7 @@ function modal({ titulo, corpo, botoes = [], larga = false, aoFechar }) {
   });
   document.body.append(fundo); const foco = fundo.querySelector('.corpo input:not([type=hidden]):not([type=checkbox]):not([type=file]),.corpo select,.corpo textarea') || fundo.querySelector('footer .btn');
   if (foco) setTimeout(() => { if (!fundo.contains(document.activeElement)) foco.focus(); }, 30); // não rouba o foco de quem já começou a digitar
-  return { fechar, el: fundo };
+  return { fechar, el: fundo, marcarLimpo: () => { sujo = false; } };
 }
 function confirmar(titulo, texto, rotulo = 'Confirmar', perigo = false) {
   return new Promise(res => { let feito = false; const fim = v => { if (!feito) { feito = true; res(v); } };
@@ -1145,16 +1349,163 @@ function segmentos(opcoes, valor, aoMudar) {
  * e as outras aparecem como "rótulo: valor", sem rolagem lateral.
  */
 const PRINCIPAIS = ['Descrição', 'Gasto', 'Compra', 'Mês', 'Ação', 'Ganho'];
-function tabela(colunas, linhas, { vazio = 'Nada a mostrar.', rodape, aoClicar } = {}) {
+/**
+ * V1.9: chave (data-id da linha, para destacar o que acabou de ser salvo); grupo { de(l), titulo(chave, itens), total(itens) } — uma
+ * faixa por grupo (ex.: por dia, com o total do dia); resumo(l) — no celular a linha vira só isto (descrição e valor em destaque e,
+ * embaixo, o resto em letra menor) no lugar de "rótulo: valor" coluna por coluna.
+ */
+function tabela(colunas, linhas, { vazio = 'Nada a mostrar.', rodape, aoClicar, chave = l => l && l.id, grupo, resumo } = {}) {
   if (!linhas.length) return h('div', { class: 'vazio' }, vazio);
   const ip = Math.max(0, colunas.findIndex(c => c.principal || PRINCIPAIS.includes(c.titulo)));
   const cls = (c, i) => (c.num ? 'num ' : '') + (i === ip ? 'principal ' : '') + (!c.titulo ? 'sem-rot ' : '') + (c.classe || '');
-  return h('div', { class: 'tabela-wrap cm' }, h('table', { class: 't' },
+  const linha = l => h('tr', { class: aoClicar ? 'clicavel' : '', 'data-id': chave(l) || null, onclick: aoClicar ? ev => { if (ev.target.closest('button,input,label,select,a')) return; aoClicar(l); } : null },
+    colunas.map((c, i) => h('td', { class: cls(c, i), 'data-r': c.titulo || '' }, c.f ? c.f(l) : l[c.k] ?? '')), resumo ? h('td', { class: 'resumo-cel', colspan: colunas.length }, resumo(l)) : null);
+  let corpo;
+  if (grupo) {
+    const gs = []; linhas.forEach(l => { const k = grupo.de(l), u = gs[gs.length - 1]; if (u && u.k === k) u.itens.push(l); else gs.push({ k, itens: [l] }); });
+    corpo = gs.map(g => [h('tr', { class: 'grupo' }, h('td', { colspan: colunas.length }, h('div', { class: 'grupo-cab' }, h('span', {}, grupo.titulo(g.k, g.itens)), grupo.total ? h('span', { class: 'grupo-tot' }, grupo.total(g.itens)) : null))), g.itens.map(linha)]);
+  } else corpo = linhas.map(linha);
+  return h('div', { class: 'tabela-wrap cm' + (resumo ? ' com-resumo' : '') }, h('table', { class: 't' },
     h('thead', {}, h('tr', {}, colunas.map(c => h('th', { class: c.num ? 'num' : '' }, c.titulo)))),
-    h('tbody', {}, linhas.map(l => h('tr', { class: aoClicar ? 'clicavel' : '', onclick: aoClicar ? ev => { if (ev.target.closest('button,input,label,select,a')) return; aoClicar(l); } : null }, colunas.map((c, i) => h('td', { class: cls(c, i), 'data-r': c.titulo || '' }, c.f ? c.f(l) : l[c.k] ?? ''))))),
+    h('tbody', {}, corpo),
     rodape ? h('tfoot', {}, h('tr', {}, rodape.map((t, i) => h('td', { class: (colunas[i] && colunas[i].num ? 'num' : '') + (t === '' || t == null ? ' vazio-cel' : '') }, t)))) : null));
 }
-function cabPagina(titulo, texto, direita) { return h('div', { class: 'cab-pagina' }, h('div', {}, h('h1', {}, titulo), texto ? h('p', {}, texto) : null), direita || null); }
+/** V1.9: "Hoje", "Ontem" ou "sex, 05/12" — título dos grupos por dia. */
+const SEMANA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+function rotuloDia(d) {
+  if (!d) return 'Sem data'; const hj = hoje(), ont = new Date(Date.parse(hj + 'T12:00:00Z') - 864e5).toISOString().slice(0, 10);
+  if (d === hj) return 'Hoje'; if (d === ont) return 'Ontem';
+  return SEMANA[new Date(d + 'T12:00:00Z').getUTCDay()] + ', ' + d.slice(8, 10) + '/' + d.slice(5, 7) + (d.slice(0, 4) !== hj.slice(0, 4) ? '/' + d.slice(0, 4) : '');
+}
+/**
+ * Cabeçalho da tela. V1.9: no celular o texto explicativo vira um ⓘ (toque para ler) e os botões secundários vão para um "⋯",
+ * deixando numa linha só o mês, a ação principal e o ⋯.
+ */
+function cabPagina(titulo, texto, direita) {
+  const el = h('div', { class: 'cab-pagina' + (texto ? ' com-texto' : '') });
+  const info = texto ? h('button', { type: 'button', class: 'btn-info', 'aria-label': 'O que é esta tela', title: 'O que é esta tela', 'aria-expanded': 'false', onclick: () => { const a = el.classList.toggle('info-aberta'); info.setAttribute('aria-expanded', String(a)); } }, ico('info')) : null;
+  if (direita && direita.classList && direita.classList.contains('acoes-linha')) comMais(direita);
+  el.append(h('div', {}, h('h1', {}, titulo, info), texto ? h('p', {}, texto) : null), direita || null); return el;
+}
+/** V1.9: no celular, os botões secundários (.btn.sec) de uma linha de ações vão para um menu "⋯". No computador nada muda. */
+function comMais(linha) {
+  linha.classList.add('com-mais');
+  const bt = h('button', { type: 'button', class: 'btn sec mais-acoes', 'aria-label': 'Mais ações', title: 'Mais ações', onclick: () => {
+    const outros = [...linha.querySelectorAll(':scope > .btn.sec:not(.mais-acoes)')].filter(b => !b.disabled); if (!outros.length) return;
+    menuAcoes(outros.map(b => ({ rotulo: b.textContent.trim() || b.title, icone: b.querySelector('svg') ? b.querySelector('svg').cloneNode(true) : null, acao: () => b.click() })), bt);
+  } }, ico('pontos'));
+  linha.append(bt); return linha;
+}
+/** Menu simples (folha que sobe do rodapé no celular). itens: [{ rotulo, icone, acao }]. */
+function menuAcoes(itens, origem) {
+  const fechar = () => { fundo.remove(); document.removeEventListener('keydown', esc, true); if (origem && origem.focus) origem.focus(); };
+  const esc = e => { if (e.key === 'Escape') { e.stopPropagation(); fechar(); } };
+  const fundo = h('div', { class: 'menu-fundo', onclick: e => { if (e.target === fundo) fechar(); } },
+    h('div', { class: 'menu-folha', role: 'menu' }, itens.map(it => h('button', { type: 'button', role: 'menuitem', class: 'menu-item', onclick: () => { fechar(); it.acao(); } }, it.icone || null, h('span', {}, it.rotulo))),
+      h('button', { type: 'button', class: 'menu-item cancelar', onclick: fechar }, 'Cancelar')));
+  document.addEventListener('keydown', esc, true); document.body.append(fundo); const p = fundo.querySelector('.menu-item'); if (p) p.focus();
+}
+/**
+ * V1.9: troca o conteúdo de uma parte da tela sem "piscar": a rolagem não pula e quem estava digitando num filtro continua
+ * digitando (o foco volta para o campo equivalente, marcado com data-k).
+ */
+// enquanto as partes da tela são trocadas (várias seguidas), a página guarda a altura e a rolagem de antes — solta no quadro seguinte
+let trava = null;
+function segurarPagina() {
+  if (trava) return trava; const b = document.body; trava = { y: window.scrollY, h: b.style.minHeight };
+  b.style.minHeight = document.documentElement.scrollHeight + 'px';
+  requestAnimationFrame(() => { const t = trava; trava = null; b.style.minHeight = t.h; });
+  return trava;
+}
+function trocar(alvo, ...nos) {
+  const { y } = segurarPagina(), ae = document.activeElement, k = ae && alvo.contains(ae) && ae.dataset ? ae.dataset.k : null;
+  let ini = null, fim = null; if (k) { try { ini = ae.selectionStart; fim = ae.selectionEnd; } catch (_) {} }
+  alvo.replaceChildren(...[].concat(...nos).filter(x => x != null && x !== false && x !== ''));
+  if (k) { const el = alvo.querySelector('[data-k="' + k + '"]'); if (el) { el.focus({ preventScroll: true }); try { if (ini != null) el.setSelectionRange(ini, fim); } catch (_) {} } }
+  if (Math.abs(window.scrollY - y) > 2) window.scrollTo(0, y);
+  // o que acabou de ser salvo aparece realçado assim que a lista nova é desenhada
+  if (estado.destaque && estado.destaque.ate > Date.now() && destacar(estado.destaque.id, alvo)) estado.destaque = null;
+  return alvo;
+}
+/** V1.9: data com atalhos "Hoje · Ontem · Anteontem" (o calendário continua no campo). */
+function campoData(input) {
+  const dia = n => new Date(Date.parse(hoje() + 'T12:00:00Z') - n * 864e5).toISOString().slice(0, 10);
+  const chips = [['Hoje', 0], ['Ontem', 1], ['Anteontem', 2]].map(([r, n]) => h('button', { type: 'button', class: 'chip-data', 'data-v': dia(n), onclick: () => {
+    input.value = dia(n); input.dispatchEvent(new Event('input', { bubbles: true })); input.dispatchEvent(new Event('change', { bubbles: true })); } }, r));
+  const pintar = () => chips.forEach(c => c.classList.toggle('ativo', c.dataset.v === input.value));
+  input.addEventListener('change', pintar); input.addEventListener('input', pintar); pintar();
+  return h('div', { class: 'campo-data' }, input, h('div', { class: 'atalhos-data' }, chips));
+}
+// ---------- V1.9: completar pela descrição ----------
+// O histórico é só do que VOCÊ lançou (o servidor não manda nada do outro). Carrega uma vez; cada lançamento novo entra na hora.
+let historico = null, historicoPend = null;
+const normH = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
+function carregarHistorico() {
+  if (historico) return Promise.resolve(historico);
+  if (!historicoPend) historicoPend = __m_api.GET('/api/historico-desc').then(r => (historico = (r && r.itens) || [])).catch(() => []).finally(() => { historicoPend = null; });
+  return historicoPend;
+}
+/** Acrescenta (ou sobe para o topo) uma descrição que acabou de ser lançada. item: { d, t: 'P'|'C', cat, div, forma|car, parc, valor, data } */
+function lembrarDescricao(item) {
+  if (!historico || !item || !item.d) return; const k = normH(item.d), i = historico.findIndex(x => x.t === item.t && normH(x.d) === k), ant = i >= 0 ? historico.splice(i, 1)[0] : null;
+  historico.unshift({ d: item.d, t: item.t, cat: item.cat || '', div: item.div, forma: item.forma, car: item.car, parc: item.parc, n: (ant ? ant.n : 0) + 1, u: item.data || hoje(),
+    v: ant && Number(ant.vu) === Number(item.valor) && item.valor > 0 ? Number(item.valor) : null, vu: Number(item.valor) || 0 });
+}
+function procurarHistorico(txt, tipo) {
+  const q = normH(txt); if (q.length < 2 || !historico) return []; const tk = q.split(' ');
+  return historico.map(x => { const d = normH(x.d), pal = d.split(' '); if (!(d.includes(q) || tk.every(t => pal.some(p => p.startsWith(t))))) return null;
+    return { x, p: (x.t === tipo ? 0 : 100) + (d.startsWith(q) ? 0 : 10) - Math.min(9, x.n) }; })
+    .filter(Boolean).sort((a, b) => a.p - b.p).map(o => o.x).filter((x, i, a) => a.findIndex(y => normH(y.d) === normH(x.d)) === i).slice(0, 5);
+}
+/**
+ * Lista de sugestões debaixo do campo de descrição. ↑/↓ escolhem, Enter confirma a escolhida (sem escolher, o Enter salva), Esc fecha.
+ * aoEscolher(item) preenche o resto do formulário.
+ */
+function ligarAutocompletar(input, tipo, aoEscolher) {
+  carregarHistorico();
+  const lista = h('ul', { class: 'autocompletar oculto', role: 'listbox' }); let itens = [], ativo = -1, fechadoAte = '';
+  const fechar = () => { lista.classList.add('oculto'); ativo = -1; input.setAttribute('aria-expanded', 'false'); };
+  const marcar = () => [...lista.children].forEach((li, i) => { li.classList.toggle('ativo', i === ativo); li.setAttribute('aria-selected', String(i === ativo)); });
+  const escolher = i => { const x = itens[i]; if (!x) return; fechadoAte = x.d; input.value = x.d; fechar(); aoEscolher(x); input.dispatchEvent(new Event('change', { bubbles: true })); };
+  const abrir = () => {
+    if (input.value === fechadoAte) return; itens = procurarHistorico(input.value, tipo).filter(x => normH(x.d) !== normH(input.value) || x.v);
+    if (!itens.length) return fechar();
+    lista.replaceChildren(...itens.map((x, i) => h('li', { role: 'option', onmousedown: e => { e.preventDefault(); escolher(i); } },
+      h('b', {}, x.d), h('small', {}, [x.cat, { DIVIDIDO: 'dividido', INDIVIDUAL: 'só seu', OUTRO: 'todo do outro' }[x.div], x.t !== tipo ? (x.t === 'C' ? 'no cartão' : 'no pix') : '', x.v ? brlU(x.v) : ''].filter(Boolean).join(' · ')))));
+    ativo = -1; marcar(); lista.classList.remove('oculto'); input.setAttribute('aria-expanded', 'true');
+  };
+  const brlU = v => 'R$ ' + Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  input.setAttribute('autocomplete', 'off'); input.setAttribute('aria-autocomplete', 'list');
+  input.addEventListener('input', () => { fechadoAte = ''; if (historico) abrir(); else carregarHistorico().then(() => { if (document.activeElement === input) abrir(); }); });
+  input.addEventListener('keydown', e => {
+    if (lista.classList.contains('oculto')) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); let a = ativo + (e.key === 'ArrowDown' ? 1 : -1); if (a >= itens.length) a = -1; if (a < -1) a = itens.length - 1; ativo = a; marcar(); }
+    else if (e.key === 'Enter' && ativo >= 0) { e.preventDefault(); e.stopPropagation(); escolher(ativo); }
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); fechadoAte = input.value; fechar(); }
+  });
+  input.addEventListener('blur', () => setTimeout(fechar, 120));
+  return h('div', { class: 'ac-caixa' }, input, lista);
+}
+/**
+ * V1.9: depois de salvar, diz onde o lançamento entrou. Se ele aparece na tela aberta, fica realçado; se não (outro mês, outra
+ * fatura, outra tela), o aviso traz "Ver", que abre a tela certa já com ele realçado.
+ */
+async function avisoSalvo(msg, { id, ver } = {}, esperar) {
+  if (id) estado.destaque = { id, ate: Date.now() + 4000 };
+  try { await Promise.race([Promise.resolve(esperar), new Promise(r => setTimeout(r, 2500))]); } catch (_) {}
+  const naTela = !(estado.destaque && estado.destaque.id === id) || destacar(id, document.getElementById('conteudo'));
+  if (naTela && estado.destaque && estado.destaque.id === id) estado.destaque = null;
+  if (!naTela && ver) { estado.destaque = null; toastAcao(msg, 'Ver', () => { estado.destaque = { id, ate: Date.now() + 8000 }; ver(); }, 8000); }
+  else toast(msg);
+}
+/** V1.9: realça a linha que acabou de ser salva (e rola até ela se estiver fora da vista). Devolve true se achou. */
+function destacar(id, onde) {
+  if (!id) return false; const raiz = onde || document;
+  const el = [...raiz.querySelectorAll('[data-id="' + String(id).replace(/"/g, '') + '"]')].find(x => x.offsetParent !== null); if (!el) return false;
+  el.classList.remove('realce'); void el.offsetWidth; el.classList.add('realce'); setTimeout(() => el.classList.remove('realce'), 2600);
+  const r = el.getBoundingClientRect(); if (r.top < 70 || r.bottom > innerHeight - 90) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  return true;
+}
 
 /** Seletor de mês ‹ Novembro de 2026 › (lembra o mês escolhido entre as telas). */
 function seletorMes(aoMudar, inicial) {
@@ -1182,15 +1533,34 @@ function campoCategoria(dom, valor) {
   const id = 'cats-' + Math.random().toString(36).slice(2, 8);
   return h('div', {}, h('input', { type: 'text', list: id, value: valor || '', maxlength: 40, placeholder: 'ex.: Mercado' }), h('datalist', { id }, dom.categorias.map(c => h('option', { value: c }))));
 }
-return { toast, toastAcao, aposExcluir, ligarSugestao, sugerirCategoria, chaveDesc, barraFiltro, modal, confirmar, campo, select, segmentos, tabela, cabPagina, seletorMes, chipDivisao, chipForma, FORMAS, opcoesDivisao, campoCategoria };
+return { campoData, ligarAutocompletar, lembrarDescricao, avisoSalvo, rotuloDia, comMais, menuAcoes, trocar, destacar, toast, toastAcao, aposExcluir, ligarSugestao, sugerirCategoria, chaveDesc, barraFiltro, modal, confirmar, campo, select, segmentos, tabela, cabPagina, seletorMes, chipDivisao, chipForma, FORMAS, opcoesDivisao, campoCategoria };
 })();
 </script>
 
 <script>/* pages/resumo */
 const __m_pages_resumo = (() => {
 const { h, limpar, brl, fmtData, rotuloMesCurto, iniciais, primeiroNome, ico, lerValor, valorEdicao } = __m_util;
-const { GET, POST, PUT, DEL, estado } = __m_api;
-const { cabPagina, seletorMes, modal, toast, campo, aposExcluir, confirmar } = __m_ui;
+const { GET, POST, PUT, DEL, estado, lerTela } = __m_api;
+const { cabPagina, seletorMes, modal, toast, campo, aposExcluir, confirmar, trocar, rotuloDia } = __m_ui;
+
+/** V1.9: os últimos lançamentos (seus e os divididos do outro), para conferir rápido o que entrou — com editar e desfazer nos seus. */
+function ultimosLancamentos(u, perfil, recarregar) {
+  if (!u || !u.itens || !u.itens.length) return null;
+  const outro = perfil.parceiro ? perfil.parceiro.apelido : 'o outro';
+  const editar = async x => { try { if (x.tipo === 'PIX') __m_pages_gastos.formGasto(perfil, x, recarregar); else __m_pages_faturas.formCompra(perfil, await GET('/api/compras/' + x.id, { forcar: true }), recarregar); } catch (e) { toast(e.message, true); } };
+  const desfazer = async x => {
+    if (!(await confirmar('Desfazer lançamento?', `Apagar "${x.descricao}" (${brl(x.valor)})` + (/\dx$/.test(x.onde) ? ', com todas as parcelas' : '') + '? Logo depois dá para voltar atrás.', 'Apagar', true))) return;
+    try { const rx = await DEL((x.tipo === 'PIX' ? '/api/gastos/' : '/api/compras/') + x.id); aposExcluir(rx, `"${x.descricao}" apagado.`, recarregar); recarregar(); } catch (e) { toast(e.message, true); }
+  };
+  return h('div', { class: 'painel' }, h('div', { class: 'titulo-painel' }, h('div', {}, h('h2', {}, 'Últimos lançamentos'), h('p', { class: 'sub' }, `O que entrou por último — seu e o que ${outro} dividiu com você.`))),
+    h('div', { class: 'ultimos' }, u.itens.map(x => h('div', { class: 'ult', 'data-id': x.id },
+      h('div', { class: 'ult-ico' + (x.tipo === 'PIX' ? ' pix' : '') }, ico(x.tipo === 'PIX' ? 'pix' : 'cartao')),
+      h('div', { class: 'ult-txt' }, h('b', {}, x.descricao),
+        h('small', {}, [x.meu ? 'Você' : x.quem_nome, x.onde, x.tipo === 'CARTAO' ? 'fatura de ' + rotuloMesCurto(x.mes) : rotuloDia(x.data), x.divisao_rotulo].filter(Boolean).join(' · '))),
+      h('div', { class: 'ult-v' }, brl(x.valor)),
+      x.meu ? h('div', { class: 'acoes-linha' }, h('button', { class: 'btn sec mini', type: 'button', title: 'Editar', 'aria-label': 'Editar ' + x.descricao, onclick: () => editar(x) }, ico('editar')),
+        x.pode_desfazer ? h('button', { class: 'btn sec mini', type: 'button', title: 'Desfazer este lançamento (apaga)', 'aria-label': 'Desfazer ' + x.descricao, onclick: () => desfazer(x) }, ico('desfazer')) : null) : null))));
+}
 
 /** Frase do acerto do ponto de vista de quem está logado. */
 function fraseAcerto(ac, perfil, valor) {
@@ -1408,21 +1778,28 @@ function metasDoMes(m, perfil, ir) {
     h('div', { class: 'linhas' }, ativas.map(x => [h('span', {}, x.nome, h('span', { class: 'dica' }, ` · ${String(x.progresso).replace('.', ',')}% · até ${x.rotulo_alvo}`)), h('span', {}, x.falta_no_mes > 0 ? 'falta ' + brl(x.falta_no_mes) : 'em dia ✓')])));
 }
 async function render(alvo, { perfil, ir }) {
-  const corpo = h('div', {}, h('p', { class: 'carregando' }, 'Carregando…'));
-  const sel = seletorMes(m => carregar(m));
+  const corpo = h('div', {}); let seq = 0;
+  const sel = seletorMes(m => carregar(m)), recarregar = () => carregar(sel.valor(), true);
+  estado.atualizarTela = recarregar;   // V1.9: lançou pelo topo → o Início se atualiza no lugar
   alvo.append(cabPagina('Olá, ' + primeiroNome(perfil.nome), 'Seu mês em um olhar: quanto sobra, quem deve a quem, limites, contas e metas.', sel.el), corpo);
-  async function carregar(mes) {
-    limpar(corpo).append(h('p', { class: 'carregando' }, 'Carregando…'));
-    const [r, pn] = await Promise.all([GET('/api/resumo?mes=' + mes), GET('/api/painel?mes=' + mes)]); if (sel.valor() !== mes) return;
+  // V1.9: tudo numa só ida ao servidor; o que já foi visto aparece na hora e se confere por trás
+  function carregar(mes, silencioso) {
+    const n = ++seq, vivo = () => n === seq && corpo.isConnected;
+    return lerTela(['/api/resumo?mes=' + mes, '/api/painel?mes=' + mes, '/api/ultimos?n=5'], ([r, pn, u]) => pintar(r, pn, u), { vivo, vizinhos: true, opcional: ['/api/ultimos?n=5'],
+      carregando: silencioso ? null : () => trocar(corpo, h('p', { class: 'carregando' }, 'Carregando…')) })
+      .catch(e => { if (vivo()) trocar(corpo, h('div', { class: 'aviso erro' }, e.message)); });
+  }
+  function pintar(r, pn, u) {
     const minhas = ((r.pessoas.find(p => p.email === perfil.email) || {}).faturas || []).filter(f => f.total > 0 || f.paga);
-    limpar(corpo).append(...[
+    trocar(corpo, ...[
       orcamento(pn, ir),
-      previsaoETeto(pn, () => carregar(sel.valor())),
+      previsaoETeto(pn, recarregar),
       avisoAssinaturas(pn, ir),
       blocoAcerto(r, perfil, ir),
+      ultimosLancamentos(u, perfil, recarregar),
       r.aberto && (r.aberto.valor !== r.acerto.restante_abs || !r.acerto.pendente || r.aberto.devedor.email !== r.acerto.pendente.devedor.email) ? h('div', { class: 'aviso atencao' }, ico('alerta'), ` Somando todos os meses, ${primeiroNome(r.aberto.devedor.nome)} ainda deve ${brl(r.aberto.valor)} a ${primeiroNome(r.aberto.credor.nome)}. `, h('a', { href: '#/acerto' }, 'Ver histórico')) : null,
       pn.tem_rendas ? h('div', { class: 'pessoas' }, cartaoVoce(pn, perfil, minhas, ir), cartaoCasal(pn, ir)) : null,
-      h('div', { class: 'grade g2' }, categorias(pn), painelLimites(pn, () => carregar(sel.valor()))),
+      h('div', { class: 'grade g2' }, categorias(pn), painelLimites(pn, recarregar)),
       evolucao(pn),
       h('div', { class: 'grade g2', style: { marginTop: '16px' } }, contasDoMes(pn, perfil), proximoMes(pn, r)),
       h('div', { class: 'grade g2', style: { marginTop: '16px' } }, projecao(r.projecao, pn), metasDoMes(r.metas, perfil, ir) || h('div'))].filter(Boolean));
@@ -1436,8 +1813,9 @@ return { render, fraseAcerto, gerenciarLimites };
 <script>/* pages/faturas */
 const __m_pages_faturas = (() => {
 const { h, limpar, brl, fmtData, fmtDataCurta, rotuloMes, rotuloMesCurto, somarMeses, hoje, lerValor, valorEdicao, primeiroNome, ico } = __m_util;
-const { GET, POST, PUT, DEL, estado, carregarDominios, lerArquivoBase64 } = __m_api;
-const { cabPagina, seletorMes, tabela, modal, confirmar, toast, campo, select, segmentos, chipDivisao, opcoesDivisao, campoCategoria, aposExcluir, ligarSugestao, barraFiltro } = __m_ui;
+const { GET, POST, PUT, DEL, estado, carregarDominios, lerArquivoBase64, lerTela } = __m_api;
+const { cabPagina, seletorMes, tabela, modal, confirmar, toast, campo, select, segmentos, chipDivisao, opcoesDivisao, campoCategoria, aposExcluir, ligarSugestao, barraFiltro,
+  trocar, rotuloDia, campoData, ligarAutocompletar, lembrarDescricao, avisoSalvo, comMais, menuAcoes } = __m_ui;
 
 /** Mesma regra do servidor (03_Regras.js): fatura = mês de vencimento; compra no dia do fechamento ou depois vai para a fatura seguinte. */
 function faturaSugerida(cartao, data) {
@@ -1502,12 +1880,14 @@ async function formCompra(perfil, compra, aoSalvar, cartaoInicial) {
   const dom = await carregarDominios();
   const meus = dom.cartoes.filter(c => c.titular === perfil.email && (c.ativo === 1 || (compra && c.id === compra.cartao_id)));
   if (!meus.length) { toast('Cadastre primeiro um cartão seu (Cartões e faturas → Meus cartões).', true); return gerenciarCartoes(perfil, dom, aoSalvar); }
-  const modelo = !!(compra && compra._modelo), novo = !compra || modelo; compra = compra || { data_compra: hoje(), parcelas: 1, divisao: 'DIVIDIDO', cartao_id: (meus.find(c => c.id === cartaoInicial) || meus[0]).id };   // V1.5: _modelo = "lançar de novo"
+  // V1.9: sem cartão escolhido, vem o último que você usou neste aparelho
+  let ultimo = ''; try { ultimo = localStorage.getItem('gf_ult_cartao') || ''; } catch (_) {}
+  const modelo = !!(compra && compra._modelo), novo = !compra || modelo; compra = compra || { data_compra: hoje(), parcelas: 1, divisao: 'DIVIDIDO', cartao_id: (meus.find(c => c.id === cartaoInicial) || meus.find(c => c.id === ultimo) || meus[0]).id };   // V1.5: _modelo = "lançar de novo"
   if (modelo && !meus.some(c => c.id === compra.cartao_id)) compra.cartao_id = meus[0].id;
   const cartao = select(meus.map(c => ({ value: c.id, label: c.rotulo })), compra.cartao_id, {}, null);
   const desc = h('input', { type: 'text', value: compra.descricao || '', maxlength: 120, placeholder: 'ex.: Supermercado, Geladeira…' });
   const data = h('input', { type: 'date', value: compra.data_compra || hoje() });
-  const valor = h('input', { type: 'text', inputmode: 'decimal', value: compra.valor_total != null && compra.valor_total !== '' ? valorEdicao(compra.valor_total) : '', placeholder: '0,00' });
+  const valor = h('input', { type: 'text', inputmode: 'decimal', value: compra.valor_total != null && compra.valor_total !== '' ? valorEdicao(compra.valor_total) : '', placeholder: '0,00', title: 'Dá para fazer conta: 45,90+12' });
   const nParc = select(OPC_PARCELAS, compra.parcelas || 1, {}, null);
   const vParc = h('input', { type: 'text', inputmode: 'decimal', value: compra.valor_total != null && compra.valor_total !== '' ? valorEdicao(Math.round(compra.valor_total * 100 / (compra.parcelas || 1)) / 100) : '', placeholder: '0,00' });
   let fonte = 'parcela'; // o último campo digitado (parcela ou total) manda no cálculo do outro
@@ -1543,19 +1923,54 @@ async function formCompra(perfil, compra, aoSalvar, cartaoInicial) {
   [cartao, data, valor].forEach(el => el.addEventListener('input', atualizar)); [cartao, data].forEach(el => el.addEventListener('change', atualizar));
   fatura.addEventListener('change', () => { faturaManual = true; atualizar(); });
   const restaurar = h('button', { type: 'button', class: 'btn sec mini', style: { marginTop: '6px' }, onclick: () => { faturaManual = false; atualizar(); } }, 'Usar a sugerida');
+  // V1.9: o valor da parcela só aparece quando há parcelas
+  const caixaVParc = campo('Valor da parcela (R$)', vParc, { dica: 'Digite a parcela e o total é calculado (parcela × nº de parcelas).' });
+  const mostrarVParc = () => { caixaVParc.style.display = (Number(nParc.value) || 1) > 1 ? '' : 'none'; };
+  nParc.addEventListener('change', mostrarVParc); mostrarVParc();
+  // V1.9: completar pela descrição — categoria, divisão e cartão do que você costuma lançar com esse nome
+  const caixaDesc = ligarAutocompletar(desc, 'C', x => {
+    const ci = cat.querySelector('input'); if (x.cat) { ci.value = x.cat; ci.dispatchEvent(new Event('input', { bubbles: true })); }
+    if (x.div && (x.div !== 'OUTRO' || perfil.parceiro)) divisao.definir(x.div);
+    if (x.t === 'C' && x.car && meus.some(c => c.id === x.car)) { cartao.value = x.car; cartao.dispatchEvent(new Event('change', { bubbles: true })); }
+    if (x.v && !(lerValor(valor.value) > 0)) { valor.value = valorEdicao(x.v); fonte = 'total'; calcular(); }
+    atualizar(); setTimeout(() => { valor.focus(); try { valor.select(); } catch (_) {} }, 0);
+  });
+  // V1.9: o que se usa pouco fica em "Mais opções" (abre sozinho quando a compra já tem esses dados)
+  const sugerida0 = faturaSugerida(meus.find(c => c.id === compra.cartao_id) || meus[0], compra.data_compra || hoje());
+  const mais = h('details', { class: 'mais-opcoes', open: !novo && (!!compra.obs || !!compra.terceiro || (!!compra.primeira_fatura && compra.primeira_fatura !== sugerida0)) },
+    h('summary', {}, 'Mais opções', h('span', { class: 'dica' }, ' — fatura diferente, observação, alguém de fora paga')),
+    h('div', { class: 'form-grade' }, campo('1ª parcela na fatura de', fatura, { dica: h('div', {}, h('div', { class: 'dica' }, 'Calculada pelo dia de fechamento do cartão; altere se o banco lançou em outra fatura.'), restaurar) }), campo('Observação', obs)),
+    blocoTerceiro);
   atualizar();
-  modal({ titulo: modelo ? 'Lançar de novo' : novo ? 'Nova compra no cartão' : 'Editar compra', corpo: h('div', {},
-    h('div', { class: 'form-grade' }, campo('Cartão', cartao, { obrig: true }), campo('Data da compra', data, { obrig: true }),
-      campo('Descrição', desc, { obrig: true, classe: 'cheia' }), campo('Parcelas', nParc, { obrig: true }), campo('Valor da parcela (R$)', vParc, { dica: 'Digite a parcela e o total é calculado (parcela × nº de parcelas).' }),
-      campo('Valor total (R$)', valor, { obrig: true, dica: 'Ou digite o total e a parcela é calculada. Estorno: valor negativo.' }),
-      campo('1ª parcela na fatura de', fatura, { dica: h('div', {}, h('div', { class: 'dica' }, 'Calculada pelo dia de fechamento do cartão; altere se o banco lançou em outra fatura.'), restaurar) }), campo('Categoria', cat)),
-    infoParc, campo('Como dividir', divisao.el, { obrig: true }), blocoTerceiro, campo('Observação', obs), msg),
-    botoes: [{ texto: 'Cancelar', classe: 'sec', onclick: c => c() }, { texto: 'Salvar', onclick: async c => {
-      msg.textContent = ''; const v = lerValor(valor.value); if (isNaN(v) || !v) { msg.textContent = 'Informe o valor total.'; return; }
-      const corpo = { cartao_id: cartao.value, descricao: desc.value, data_compra: data.value, valor_total: v, parcelas: Number(nParc.value), primeira_fatura: fatura.value, divisao: divisao.valor(), categoria: cat.querySelector('input').value, obs: obs.value,
-        terceiro: tChk.checked ? tNome.value.trim() : '', terceiro_valor: tChk.checked ? lerValor(tValor.value) || 0 : 0 };
-      if (tChk.checked && (!corpo.terceiro || !(corpo.terceiro_valor > 0))) { msg.textContent = 'Informe quem paga e quanto (ou desmarque “Alguém de fora paga”).'; return; }
-      try { const r = novo ? await POST('/api/compras', corpo) : await PUT('/api/compras/' + compra.id, corpo); c(); toast(novo ? 'Compra lançada.' : 'Compra atualizada.'); carregarDominios(true); aoSalvar && aoSalvar(r); } catch (e) { msg.textContent = e.message; } } }] });
+  const feitos = h('div', { class: 'feitos', 'aria-live': 'polite' });
+  const salvar = async (fechar, eOutro) => {
+    msg.textContent = ''; const v = lerValor(valor.value); if (isNaN(v) || !v) { msg.textContent = 'Informe o valor total.'; valor.focus(); return; }
+    const corpo = { cartao_id: cartao.value, descricao: desc.value, data_compra: data.value, valor_total: v, parcelas: Number(nParc.value), primeira_fatura: fatura.value, divisao: divisao.valor(), categoria: cat.querySelector('input').value, obs: obs.value,
+      terceiro: tChk.checked ? tNome.value.trim() : '', terceiro_valor: tChk.checked ? lerValor(tValor.value) || 0 : 0 };
+    if (tChk.checked && (!corpo.terceiro || !(corpo.terceiro_valor > 0))) { msg.textContent = 'Informe quem paga e quanto (ou desmarque “Alguém de fora paga”).'; mais.open = true; return; }
+    let r; try { r = novo ? await POST('/api/compras', corpo) : await PUT('/api/compras/' + compra.id, corpo); } catch (e) { msg.textContent = e.message; return; }
+    try { localStorage.setItem('gf_ult_cartao', corpo.cartao_id); } catch (_) {}
+    lembrarDescricao({ d: corpo.descricao.trim(), t: 'C', cat: corpo.categoria, div: corpo.divisao, car: corpo.cartao_id, parc: corpo.parcelas, valor: v, data: corpo.data_compra });
+    if (corpo.categoria && !dom.categorias.includes(corpo.categoria)) dom.categorias.push(corpo.categoria);
+    const car = meus.find(c => c.id === r.cartao_id), pf = String(r.primeira_fatura || '').slice(0, 7);
+    const onde = `fatura de ${rotuloMes(pf).toLowerCase()}` + (car ? ` (${car.rotulo})` : '') + (r.parcelas > 1 ? `, em ${r.parcelas}x` : '');
+    const texto = novo ? `"${r.descricao}" lançada — ${onde}.` : `Compra atualizada — ${onde}.`;
+    if (eOutro) {   // fica na janela: mantém cartão, data e divisão; limpa o resto e volta para a descrição
+      desc.value = ''; valor.value = ''; vParc.value = ''; obs.value = ''; nParc.value = '1'; mostrarVParc(); tChk.checked = false; tCaixa.style.display = 'none'; tNome.value = ''; tValor.value = '';
+      cat.querySelector('input').value = ''; cat.querySelector('input').dispatchEvent(new Event('input', { bubbles: true })); faturaManual = false; atualizar();
+      feitos.prepend(h('div', { class: 'feito' }, ico('ok'), ` ${r.descricao} · ${brl(r.valor_total)} · ${onde}`)); jan.marcarLimpo(); desc.focus();
+    } else fechar();
+    avisoSalvo(texto, { id: r.id, ver: () => estado.irPara('faturas', { mes: pf, query: { cartao: r.cartao_id } }) }, aoSalvar && aoSalvar(r));
+  };
+  // V1.9: ordem do que mais se usa — descrição, valor e parcelas primeiro
+  const jan = modal({ titulo: modelo ? 'Lançar de novo' : novo ? 'Nova compra no cartão' : 'Editar compra', corpo: h('div', {}, feitos,
+    h('div', { class: 'form-grade' }, campo('Descrição', caixaDesc, { obrig: true, classe: 'cheia' }),
+      campo('Valor total (R$)', valor, { obrig: true, dica: 'Estorno: valor negativo.' }), campo('Parcelas', nParc, { obrig: true }), caixaVParc,
+      campo('Cartão', cartao, { obrig: true }), campo('Data da compra', campoData(data), { obrig: true }), campo('Categoria', cat)),
+    infoParc, campo('Como dividir', divisao.el, { obrig: true }), mais, msg),
+    botoes: [{ texto: 'Cancelar', classe: 'sec', onclick: c => c() },
+      novo ? { texto: 'Salvar e lançar outro', classe: 'sec', atalho: true, titulo: 'Salva e deixa a janela aberta para a próxima (Ctrl+Enter)', onclick: c => salvar(c, true) } : null,
+      { texto: 'Salvar', titulo: 'Enter', onclick: c => salvar(c, false) }].filter(Boolean) });
 }
 // ---------- leitura do PDF no navegador (pdf.js) ----------
 const PDFJS = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
@@ -1723,7 +2138,7 @@ async function formLote(perfil, aoSalvar, cartaoInicial, mesInicial, opcoes = {}
   const tab = h('div', { class: 'tabela-wrap lote' }, h('table', { class: 't' },
     h('thead', {}, h('tr', {}, h('th', {}, '#'), h('th', {}, h('label', { class: 'chk-dividir', style: { margin: 0 } }, todos, h('span', {}, 'Dividir'))), ['Data da compra', 'Descrição', 'Valor da parcela', 'Parcela', 'Total', 'Divisão', 'Categoria', ''].map(t => h('th', { class: t === 'Total' ? 'num' : '' }, t)))), corpoTab));
   novaLinha(false);
-  const mm = modal({ titulo: 'Lançar vários itens na fatura', larga: true, corpo: h('div', {},
+  const mm = modal({ titulo: 'Lançar vários itens na fatura', larga: true, enterSalva: false, corpo: h('div', {},
     h('div', { class: 'form-grade g3c' }, campo('Cartão', cartao, { obrig: true }), campo('Fatura (mês do vencimento)', fatura, { obrig: true }), campo('Divisão padrão das linhas', divPadrao)),
     h('div', { class: 'importar-pdf' }, h('div', {}, h('b', {}, 'Tem o PDF da fatura?'), h('div', { class: 'dica' }, 'O app lê as compras e preenche as linhas (PDF com senha também: ele pede a senha). Depois é só marcar quais são divididas.')), btnPdf, arquivo),
     statusPdf,
@@ -1748,7 +2163,7 @@ async function formLote(perfil, aoSalvar, cartaoInicial, mesInicial, opcoes = {}
   if (opcoes.pdf) setTimeout(() => arquivo.click(), 60);
 }
 async function verCompra(id, perfil, aoMudar) {
-  const cp = await GET('/api/compras/' + id), dom = await carregarDominios(), car = dom.cartoes.find(c => c.id === cp.cartao_id), meu = car && car.titular === perfil.email;
+  const cp = await GET('/api/compras/' + id, { forcar: true }), dom = await carregarDominios(), car = dom.cartoes.find(c => c.id === cp.cartao_id), meu = car && car.titular === perfil.email;
   const corpo = h('div', {}, h('div', { class: 'linhas', style: { marginBottom: '12px' } },
     h('span', {}, 'Cartão'), h('span', {}, car ? car.rotulo + ' · ' + car.titular_nome : '—'), h('span', {}, 'Data da compra'), h('span', {}, fmtData(cp.data_compra)),
     h('span', {}, 'Valor total'), h('span', {}, brl(cp.valor_total)), h('span', {}, 'Divisão'), h('span', {}, chipDivisao(cp.divisao, cp.divisao_rotulo)),
@@ -1778,9 +2193,9 @@ function formTerceiro(item, aoSalvar) {
     h('label', { class: 'chk-linha' }, rec, h('span', {}, h('b', {}, 'Já recebi esse valor'), h('div', { class: 'dica' }, 'Marque quando a pessoa te pagar.'))), msg), botoes });
 }
 /** Painel com o que terceiros devem nas suas compras. */
-async function painelTerceiros(alvo, recarregar) {
-  const r = await GET('/api/terceiros'); if (!r.itens.length) return;
-  alvo.append(h('div', { class: 'painel' }, h('div', { class: 'titulo-painel' }, h('div', {}, h('h2', {}, 'Terceiros'), h('p', { class: 'sub' }, `Compras suas que alguém de fora do casal vai pagar. A receber: ${brl(r.a_receber)}.`))),
+function pintarTerceiros(alvo, r, recarregar) {
+  if (!r || !r.itens || !r.itens.length) { trocar(alvo); return; }
+  trocar(alvo, h('div', { class: 'painel' }, h('div', { class: 'titulo-painel' }, h('div', {}, h('h2', {}, 'Terceiros'), h('p', { class: 'sub' }, `Compras suas que alguém de fora do casal vai pagar. A receber: ${brl(r.a_receber)}.`))),
     tabela([{ titulo: 'Compra', f: x => h('div', {}, x.descricao, h('div', { class: 'sec-txt' }, `${x.cartao} · ${fmtData(x.data_compra)}` + (x.parcelas > 1 ? ` · ${x.parcelas}x` : ''))) },
       { titulo: 'Quem paga', k: 'terceiro' }, { titulo: 'Valor', num: true, f: x => brl(x.terceiro_valor) },
       { titulo: 'Situação', f: x => h('label', { class: 'chk-dividir', title: 'Marque quando receber' }, h('input', { type: 'checkbox', checked: x.recebido, onchange: async ev => { ev.target.disabled = true;
@@ -1789,53 +2204,75 @@ async function painelTerceiros(alvo, recarregar) {
 
 // ---------- tela ----------
 async function render(alvo, { perfil, dom, query }) {
-  let cartaoSel = query.cartao || null, mesAtual = null;
+  // V1.9: a fatura aberta é a escolhida, a última vista ou a do seu 1º cartão — assim a tela inteira vem numa só ida ao servidor
+  let cartaoSel = query.cartao || estado.cartaoFatura || null, mesAtual = null, seq = 0, ultimo = null;
+  let guardaFiltro = {}, filtroDe = '', selecao = null, selDe = '';
   const lista = h('div', {}), detalhe = h('div', {}), parcs = h('div', {});
   const sel = seletorMes(m => carregar(m));
-  const recarregar = () => carregar(sel.valor());
-  const btns = h('div', { class: 'acoes-linha' }, sel.el, h('button', { class: 'btn', type: 'button', onclick: () => formCompra(perfil, null, recarregar, cartaoSel) }, ico('mais'), 'Nova compra'),
+  const recarregar = () => carregar(sel.valor(), true);
+  estado.atualizarTela = recarregar;
+  const btns = h('div', { class: 'acoes-linha' }, sel.el, h('button', { class: 'btn', type: 'button', onclick: () => formCompra(perfil, null, recarregar, cartaoSel) }, ico('mais'), 'Nova', h('span', { class: 'txt-longo' }, ' compra')),
     h('button', { class: 'btn sec', type: 'button', onclick: () => formLote(perfil, recarregar, cartaoSel, sel.valor()) }, ico('camadas'), 'Lançar vários'),
     h('button', { class: 'btn sec', type: 'button', onclick: () => formLote(perfil, recarregar, cartaoSel, sel.valor(), { pdf: true }) }, ico('arquivo'), 'Importar PDF'),
     h('button', { class: 'btn sec', type: 'button', onclick: async () => gerenciarCartoes(perfil, await carregarDominios(), recarregar) }, ico('cartao'), 'Meus cartões'));
   const terc = h('div', {});
   alvo.append(cabPagina('Cartões e faturas', 'A fatura de cada mês é a que vence nele. Compras parceladas aparecem sozinhas nas faturas seguintes até a última parcela.', btns), lista, detalhe, terc, parcs);
+  const palpite = () => cartaoSel || ((estado.dominios || dom).cartoes.find(c => c.titular === perfil.email && c.ativo) || {}).id || null;
+  const urlFatura = (id, mes) => `/api/faturas/${id}?mes=${mes}`;
 
-  async function carregar(mes) {
-    mesAtual = mes; limpar(lista).append(h('p', { class: 'carregando' }, 'Carregando…')); limpar(detalhe); limpar(parcs); limpar(terc);
-    painelTerceiros(terc, recarregar).catch(() => {});
-    const [r, pc] = await Promise.all([GET('/api/faturas?mes=' + mes), GET('/api/parcelamentos?mes=' + mes)]); if (mesAtual !== mes) return;
+  function carregar(mes, silencioso) {
+    mesAtual = mes; const n = ++seq, vivo = () => n === seq && lista.isConnected, id = palpite();
+    const urls = ['/api/faturas?mes=' + mes, '/api/parcelamentos?mes=' + mes, '/api/terceiros', id ? urlFatura(id, mes) : null];
+    return lerTela(urls, ([r, pc, tr, f]) => pintar(r, pc, tr, f, id, mes, vivo), { vivo, vizinhos: true, opcional: ['/api/terceiros', id ? urlFatura(id, mes) : null],
+      carregando: silencioso ? null : () => { trocar(lista, h('p', { class: 'carregando' }, 'Carregando…')); trocar(detalhe); trocar(parcs); trocar(terc); } })
+      .catch(e => { if (vivo()) trocar(lista, h('div', { class: 'aviso erro' }, e.message)); });
+  }
+  function pintarCartoes(r, mes) {
     const cartoes = r.cartoes.filter(c => !c.restrito || c.total || c.id === cartaoSel).sort((a, b) => (a.titular === perfil.email ? 0 : 1) - (b.titular === perfil.email ? 0 : 1));
-    limpar(lista);
-    if (!cartoes.length) { lista.append(h('div', { class: 'painel' }, h('div', { class: 'vazio' }, 'Nenhum cartão cadastrado ainda. ', h('button', { class: 'btn', type: 'button', onclick: () => formCartao(perfil, null, recarregar) }, ico('mais'), 'Cadastrar meu cartão')))); }
-    else {
-      if (!cartaoSel || !cartoes.some(c => c.id === cartaoSel)) cartaoSel = cartoes[0].id;
-      lista.append(h('div', { class: 'cartoes-lista' }, cartoes.map(c => h('button', { type: 'button', class: 'cartao' + (c.id === cartaoSel ? ' sel' : '') + (c.ativo ? '' : ' inativo'), onclick: () => { cartaoSel = c.id; carregar(mes); } },
-        h('div', { class: 'nome' }, h('span', {}, ico('cartao'), ' ', c.nome), c.restrito ? h('span', { class: 'chip DIVIDIDO', title: 'Você vê só as compras divididas com você' }, 'divididas') : h('span', { class: 'chip ' + (c.paga ? 'paga' : 'aberta') }, c.paga ? 'paga' : c.total ? 'em aberto' : 'sem lançamentos')),
-        h('div', { class: 'tit' }, c.titular === perfil.email ? 'Seu cartão' : 'Cartão de ' + primeiroNome(c.titular_nome), ' · vence ', fmtDataCurta(c.vencimento)),
-        h('div', { class: 'val' }, brl(c.total)), h('div', { class: 'tit' }, c.restrito ? c.lancamentos + ' dividida(s) com você' : c.lancamentos + ' lançamento(s)')))));
-      await desenharFatura(cartaoSel, mes);
-    }
+    if (!cartoes.length) { trocar(lista, h('div', { class: 'painel' }, h('div', { class: 'vazio' }, 'Nenhum cartão cadastrado ainda. ', h('button', { class: 'btn', type: 'button', onclick: () => formCartao(perfil, null, recarregar) }, ico('mais'), 'Cadastrar meu cartão')))); return null; }
+    if (!cartaoSel || !cartoes.some(c => c.id === cartaoSel)) cartaoSel = cartoes[0].id;
+    trocar(lista, h('div', { class: 'cartoes-lista' }, cartoes.map(c => h('button', { type: 'button', class: 'cartao' + (c.id === cartaoSel ? ' sel' : '') + (c.ativo ? '' : ' inativo'), 'data-cartao': c.id, onclick: () => escolherCartao(c.id, mes) },
+      h('div', { class: 'nome' }, h('span', {}, ico('cartao'), ' ', c.nome), c.restrito ? h('span', { class: 'chip DIVIDIDO', title: 'Você vê só as compras divididas com você' }, 'divididas') : h('span', { class: 'chip ' + (c.paga ? 'paga' : 'aberta') }, c.paga ? 'paga' : c.total ? 'em aberto' : 'sem lançamentos')),
+      h('div', { class: 'tit' }, c.titular === perfil.email ? 'Seu cartão' : 'Cartão de ' + primeiroNome(c.titular_nome), ' · vence ', fmtDataCurta(c.vencimento)),
+      h('div', { class: 'val' }, brl(c.total)), h('div', { class: 'tit' }, c.restrito ? c.lancamentos + ' dividida(s) com você' : c.lancamentos + ' lançamento(s)')))));
+    return cartaoSel;
+  }
+  // trocar de cartão: só a fatura muda (a lista de cartões fica)
+  function escolherCartao(id, mes) {
+    cartaoSel = id; estado.cartaoFatura = id;
+    lista.querySelectorAll('.cartao').forEach(b => b.classList.toggle('sel', b.dataset.cartao === id));
+    const n = seq, vivo = () => n === seq && cartaoSel === id && lista.isConnected;
+    lerTela([urlFatura(id, mes)], ([f]) => pintarFatura(f, id, mes), { parte: 'fatura', vivo, carregando: () => trocar(detalhe, h('p', { class: 'carregando' }, 'Carregando fatura…')) })
+      .catch(e => { if (vivo()) trocar(detalhe, h('div', { class: 'aviso erro' }, e.message)); });
+  }
+  function pintar(r, pc, tr, f, idLido, mes, vivo) {
+    ultimo = r; const id = pintarCartoes(r, mes);
+    if (id) { if (f && idLido === id) pintarFatura(f, id, mes); else escolherCartao(id, mes); } else trocar(detalhe);
+    estado.cartaoFatura = id || estado.cartaoFatura;
+    pintarTerceiros(terc, tr, recarregar);
     // V1.5: quanto da sua parte "libera" a cada mês, quando os parcelamentos terminam
     const libera = {}; pc.forEach(p => { const m = somarMeses(p.ultima_fatura, 1); libera[m] = (libera[m] || 0) + Number(p.minha_parte_parcela || 0); });
     const libs = Object.keys(libera).filter(m => libera[m] > 0).sort().slice(0, 8);
     const blocoLib = libs.length ? h('div', { class: 'liberacoes' }, h('div', { class: 'dica' }, 'Quando os parcelamentos terminam, a sua parte por mês diminui:'),
       h('div', { class: 'acoes-linha' }, libs.map(m => h('span', { class: 'chip libera', title: 'A partir de ' + rotuloMes(m) }, ico('calendario'), ' ' + rotuloMesCurto(m) + ': −' + brl(libera[m]) + '/mês')))) : null;
-    parcs.append(h('div', { class: 'painel' }, h('div', { class: 'titulo-painel' }, h('div', {}, h('h2', {}, 'Parcelamentos em andamento'), h('p', { class: 'sub' }, 'Compras parceladas com parcelas a partir de ' + rotuloMes(mes) + ' — dos seus cartões e as divididas com você.'))),
+    trocar(parcs, h('div', { class: 'painel' }, h('div', { class: 'titulo-painel' }, h('div', {}, h('h2', {}, 'Parcelamentos em andamento'), h('p', { class: 'sub' }, 'Compras parceladas com parcelas a partir de ' + rotuloMes(mes) + ' — dos seus cartões e as divididas com você.'))),
       blocoLib,
       tabela([{ titulo: 'Compra', f: p => h('div', {}, p.descricao, h('div', { class: 'sec-txt' }, p.cartao + ' · ' + primeiroNome(p.titular_nome) + ' · comprado em ' + fmtData(p.data_compra))) },
         { titulo: 'Parcela no mês', f: p => p.parcela_atual ? p.parcela_atual + '/' + p.parcelas : '—' }, { titulo: 'Divisão', f: p => chipDivisao(p.divisao, p.divisao_rotulo) },
         { titulo: 'Valor da parcela', num: true, f: p => brl(p.valor_parcela) }, { titulo: 'Restam', num: true, f: p => p.restantes + 'x · ' + brl(p.valor_restante) }, { titulo: 'Termina em', f: p => h('span', { title: 'Última parcela na fatura de ' + rotuloMes(p.ultima_fatura) }, rotuloMesCurto(p.ultima_fatura), p.restantes <= 1 ? h('span', { class: 'chip paga', style: { marginLeft: '6px' } }, 'última') : null) }],
-        pc, { vazio: 'Nenhuma compra parcelada em andamento.', aoClicar: p => verCompra(p.id, perfil, recarregar) })));
+        pc, { vazio: 'Nenhuma compra parcelada em andamento.', aoClicar: p => verCompra(p.id, perfil, recarregar),
+          resumo: p => h('div', { class: 'lin' }, h('div', { class: 'lin-a' }, h('b', {}, p.descricao), h('span', { class: 'lin-v' }, brl(p.valor_parcela))),
+            h('div', { class: 'lin-b' }, h('span', {}, [p.cartao, p.parcela_atual ? 'parcela ' + p.parcela_atual + '/' + p.parcelas : 'começa depois', p.divisao_rotulo].filter(Boolean).join(' · ')), h('span', {}, 'restam ' + p.restantes + 'x · até ' + rotuloMesCurto(p.ultima_fatura)))) })));
   }
-  async function desenharFatura(id, mes) {
-    limpar(detalhe).append(h('p', { class: 'carregando' }, 'Carregando fatura…'));
-    const f = await GET(`/api/faturas/${id}?mes=${mes}`); if (mesAtual !== mes || cartaoSel !== id) return;
+  function pintarFatura(f, id, mes) {
     const meu = f.cartao.titular === perfil.email, outro = meu ? (perfil.parceiro ? perfil.parceiro.apelido : 'parceiro(a)') : 'você', restrito = !!f.restrito;
-    const pagar = meu ? h('button', { class: 'btn ' + (f.paga ? 'sec' : ''), type: 'button', onclick: async () => { try { await PUT(`/api/faturas/${id}/${mes}`, { paga: !f.paga }); toast(f.paga ? 'Fatura marcada como em aberto.' : 'Fatura marcada como paga.'); recarregar(); } catch (e) { toast(e.message, true); } } }, ico(f.paga ? 'x' : 'ok'), f.paga ? 'Desmarcar pagamento' : 'Marcar fatura como paga') : null;
+    const pagar = meu ? h('button', { class: 'btn ' + (f.paga ? 'sec' : ''), type: 'button', onclick: async () => { try { await PUT(`/api/faturas/${id}/${mes}`, { paga: !f.paga }); toast(f.paga ? 'Fatura marcada como em aberto.' : 'Fatura marcada como paga.'); recarregar(); } catch (e) { toast(e.message, true); } } }, ico(f.paga ? 'x' : 'ok'), f.paga ? ['Desmarcar', h('span', { class: 'txt-longo' }, ' pagamento')] : ['Marcar', h('span', { class: 'txt-longo' }, ' fatura como'), ' paga']) : null;
     // V1.5: filtros (texto, categoria, divisão) com o total do que está filtrado
-    const caixaF = h('div', {}), fbF = barraFiltro({ itens: f.itens, perfil, aoMudar: () => desenharF() });
+    if (filtroDe !== id) { guardaFiltro = {}; filtroDe = id; }   // V1.9: o filtro continua quando a fatura se atualiza (mas não passa para outro cartão)
+    const caixaF = h('div', {}), fbF = barraFiltro({ itens: f.itens, perfil, aoMudar: () => desenharF(), guardar: guardaFiltro });
     // V1.7: selecionar várias compras e excluir de uma vez (gastos fixos ficam de fora: encerre em "Gastos fixos")
-    let selecao = null; const selecionaveis = its => its.filter(i => !i.recorrente);
+    if (selDe !== id + '|' + mes) { selecao = null; selDe = id + '|' + mes; } else if (selecao) selecao = new Set([...selecao].filter(x => f.itens.some(i => i.id === x)));
+    const selecionaveis = its => its.filter(i => !i.recorrente);
     const barraSel = its => {
       if (!selecao) return null;
       const alvos = selecionaveis(its), todas = alvos.length && alvos.every(i => selecao.has(i.id)), escolhidas = f.itens.filter(i => selecao.has(i.id));
@@ -1854,30 +2291,37 @@ async function render(alvo, { perfil, dom, query }) {
       try { const r = await POST('/api/compras/excluir', { ids: escolhidas.map(i => i.id) }); selecao = null; aposExcluir(r, r.n === 1 ? 'Compra excluída.' : r.n + ' compras excluídas.', recarregar); recarregar(); } catch (e) { toast(e.message, true); }
     }
     const colSel = { titulo: '', f: i => i.recorrente ? h('span', { class: 'sel-rot so-cel sec-txt' }, 'gasto fixo: encerre pelo botão') : h('label', { class: 'sel-rot' }, h('input', { type: 'checkbox', class: 'chk-sel', 'aria-label': 'Selecionar ' + i.descricao, checked: selecao.has(i.id), onchange: ev => { ev.target.checked ? selecao.add(i.id) : selecao.delete(i.id); desenharF(); } }), h('span', { class: 'so-cel' }, 'Selecionar para excluir')) };
+    const chkDividir = i => h('label', { class: 'chk-dividir', title: i.recorrente ? 'Gasto fixo: muda a partir deste mês' : 'Marque para dividir meio a meio' }, h('input', { type: 'checkbox', checked: i.divisao === 'DIVIDIDO', 'aria-label': 'Dividir ' + i.descricao, onchange: async ev => {
+      const alvo = ev.target, nova = alvo.checked ? 'DIVIDIDO' : 'INDIVIDUAL'; alvo.disabled = true;
+      try { if (i.recorrente) await __m_pages_fixos.mudarDivisao(i.id, nova, mes); else await PUT('/api/compras/' + i.id + '/divisao', { divisao: nova });
+        toast((alvo.checked ? `"${i.descricao}" agora é dividida` : `"${i.descricao}" agora é só sua`) + (i.recorrente ? ` a partir de ${rotuloMes(mes)}.` : '.')); recarregar(); }
+      catch (e) { alvo.checked = !alvo.checked; alvo.disabled = false; toast(e.message, true); } } }), h('span', { class: 'so-cel' }, ' dividir'));
+    const chipTerceiro = i => i.terceiro ? h('span', { class: 'chip terceiro' + (i.terceiro_recebido ? ' ok' : ''), title: `${i.terceiro} paga ${brl(i.terceiro_valor)} no total` }, ico('usuario'), `${i.terceiro} paga ${brl(i.terceiro_parcela)}` + (i.terceiro_recebido ? ' ✓' : '')) : null;
     const desenharF = () => { const its = fbF.aplicar(f.itens), filt = fbF.ativo(), tot = its.reduce((s2, i) => s2 + Number(i.valor), 0);
-      limpar(caixaF).append(barraSel(its) || '', tabela((selecao ? [colSel] : []).concat([{ titulo: 'Data', f: i => fmtDataCurta(i.data_compra) }, { titulo: 'Descrição', f: i => h('div', {}, i.descricao, i.categoria ? h('div', { class: 'sec-txt' }, i.categoria) : null,
-          i.terceiro ? h('div', {}, h('span', { class: 'chip terceiro' + (i.terceiro_recebido ? ' ok' : ''), title: `${i.terceiro} paga ${brl(i.terceiro_valor)} no total` }, ico('usuario'), `${i.terceiro} paga ${brl(i.terceiro_parcela)}` + (i.terceiro_recebido ? ' ✓' : ''))) : null) },
+      trocar(caixaF, barraSel(its) || '', tabela((selecao ? [colSel] : []).concat([{ titulo: 'Data', f: i => fmtDataCurta(i.data_compra) }, { titulo: 'Descrição', f: i => h('div', {}, i.descricao, i.categoria ? h('div', { class: 'sec-txt' }, i.categoria) : null, i.terceiro ? h('div', {}, chipTerceiro(i)) : null) },
         { titulo: 'Parcela', f: i => i.recorrente ? h('span', { class: 'chip fixo', title: 'Gasto fixo: entra todo mês' }, ico('repetir'), 'fixo') : i.parcelas > 1 ? i.parcela + '/' + i.parcelas : 'à vista' },
-        { titulo: 'Dividir', f: i => meu ? h('label', { class: 'chk-dividir', title: i.recorrente ? 'Gasto fixo: muda a partir deste mês' : 'Marque para dividir meio a meio' }, h('input', { type: 'checkbox', checked: i.divisao === 'DIVIDIDO', onchange: async ev => {
-            const alvo = ev.target, nova = alvo.checked ? 'DIVIDIDO' : 'INDIVIDUAL'; alvo.disabled = true;
-            try { if (i.recorrente) await __m_pages_fixos.mudarDivisao(i.id, nova, mes); else await PUT('/api/compras/' + i.id + '/divisao', { divisao: nova });
-              toast((alvo.checked ? `"${i.descricao}" agora é dividida` : `"${i.descricao}" agora é só sua`) + (i.recorrente ? ` a partir de ${rotuloMes(mes)}.` : '.')); recarregar(); }
-            catch (e) { alvo.checked = !alvo.checked; alvo.disabled = false; toast(e.message, true); } } })) : (i.divisao === 'DIVIDIDO' ? '✓' : '') },
+        { titulo: 'Dividir', f: i => meu ? chkDividir(i) : (i.divisao === 'DIVIDIDO' ? '✓' : '') },
         { titulo: 'Divisão', f: i => chipDivisao(i.divisao, i.divisao_rotulo) },
         { titulo: 'Valor', num: true, f: i => brl(i.valor) },
         { titulo: '', f: i => meu && i.recorrente ? h('div', { class: 'acoes-linha' }, h('button', { class: 'btn sec mini', type: 'button', title: 'Editar gasto fixo', onclick: () => __m_pages_fixos.abrirRecorrente(i.id, perfil, recarregar, mes) }, ico('editar')),
-            h('button', { class: 'btn sec mini', type: 'button', title: 'Encerrar gasto fixo', onclick: async () => __m_pages_fixos.encerrar(await GET('/api/recorrentes/' + i.id), recarregar) }, 'Encerrar'))
+            h('button', { class: 'btn sec mini', type: 'button', title: 'Encerrar gasto fixo', onclick: async () => __m_pages_fixos.encerrar(await GET('/api/recorrentes/' + i.id, { forcar: true }), recarregar) }, 'Encerrar'))
           : meu ? h('div', { class: 'acoes-linha' }, h('button', { class: 'btn sec mini', type: 'button', title: 'Terceiro paga parte', 'aria-label': 'Terceiro paga parte', onclick: () => formTerceiro(i, recarregar) }, ico('usuario'), 'Terceiro'),
-          h('button', { class: 'btn sec mini', type: 'button', title: 'Editar', onclick: async () => formCompra(perfil, await GET('/api/compras/' + i.id), recarregar) }, ico('editar')),
+          h('button', { class: 'btn sec mini', type: 'button', title: 'Editar', onclick: async () => formCompra(perfil, await GET('/api/compras/' + i.id, { forcar: true }), recarregar) }, ico('editar')),
           h('button', { class: 'btn perigo mini', type: 'button', title: 'Excluir', onclick: async () => { if (!(await confirmar('Excluir compra?', `Excluir "${i.descricao}"` + (i.parcelas > 1 ? ` e todas as ${i.parcelas} parcelas (inclusive dos outros meses)?` : '?'), 'Excluir', true))) return; try { const rx = await DEL('/api/compras/' + i.id); aposExcluir(rx, 'Compra excluída.', recarregar); recarregar(); } catch (e) { toast(e.message, true); } } }, ico('lixeira'))) : '' }]), its, { vazio: filt ? 'Nenhum lançamento com esse filtro.' : 'Nenhum lançamento nesta fatura.', rodape: (selecao ? [''] : []).concat(['', filt ? 'Total filtrado (' + its.length + ')' : restrito ? 'Total dividido' : 'Total', '', '', '', brl(filt ? tot : f.total), '']),
-          aoClicar: i => { if (selecao) { if (!i.recorrente) { selecao.has(i.id) ? selecao.delete(i.id) : selecao.add(i.id); desenharF(); } return; } i.recorrente ? (meu && __m_pages_fixos.abrirRecorrente(i.id, perfil, recarregar, mes)) : verCompra(i.id, perfil, recarregar); } })); };
-    limpar(detalhe).append(h('div', { class: 'painel' },
+          aoClicar: i => { if (selecao) { if (!i.recorrente) { selecao.has(i.id) ? selecao.delete(i.id) : selecao.add(i.id); desenharF(); } return; } i.recorrente ? (meu && __m_pages_fixos.abrirRecorrente(i.id, perfil, recarregar, mes)) : verCompra(i.id, perfil, recarregar); },
+          // V1.9: agrupado por dia (total do dia); no celular, descrição e valor em destaque e o resto embaixo
+          grupo: { de: i => i.data_compra, titulo: d => rotuloDia(d), total: l => brl(l.reduce((s2, i) => s2 + Number(i.valor), 0)) },
+          resumo: i => h('div', { class: selecao ? 'lin-sel' : '' }, selecao && !i.recorrente ? h('input', { type: 'checkbox', class: 'chk-sel', 'aria-label': 'Selecionar ' + i.descricao, checked: selecao.has(i.id), onchange: ev => { ev.target.checked ? selecao.add(i.id) : selecao.delete(i.id); desenharF(); } }) : null,
+            h('div', { class: 'lin' }, h('div', { class: 'lin-a' }, h('b', {}, i.descricao), h('span', { class: 'lin-v' }, brl(i.valor))),
+              h('div', { class: 'lin-b' }, h('span', {}, [i.categoria, i.recorrente ? 'fixo' : i.parcelas > 1 ? 'parcela ' + i.parcela + '/' + i.parcelas : 'à vista', i.divisao_rotulo].filter(Boolean).join(' · ')), meu && !selecao ? chkDividir(i) : null),
+              i.terceiro ? h('div', { class: 'lin-c' }, chipTerceiro(i)) : null)) })); };
+    trocar(detalhe, h('div', { class: 'painel' },
       h('div', { class: 'titulo-painel' }, h('div', {}, h('h2', {}, restrito ? `Divididas no cartão de ${primeiroNome(f.titular_nome)} — ${f.rotulo}` : `Fatura ${f.cartao_nome} — ${f.rotulo}`),
         h('p', { class: 'sub' }, restrito ? `${f.cartao_nome} · vence em ${fmtData(f.vencimento)} · você vê só as compras divididas com você (o resto da fatura é privado)` : `${f.titular_nome} · vence em ${fmtData(f.vencimento)}` + (f.paga ? ` · paga em ${fmtData(f.paga_em)}` : ''))),
-        h('div', { class: 'acoes-linha' }, meu ? h('button', { class: 'btn sec', type: 'button', onclick: () => formCompra(perfil, null, recarregar, id) }, ico('mais'), 'Lançar neste cartão') : null,
+        comMais(h('div', { class: 'acoes-linha' }, meu ? h('button', { class: 'btn sec fica', type: 'button', onclick: () => formCompra(perfil, null, recarregar, id) }, ico('mais'), 'Lançar', h('span', { class: 'txt-longo' }, ' neste cartão')) : null,
           meu ? h('button', { class: 'btn sec', type: 'button', onclick: () => formLote(perfil, recarregar, id, mes) }, ico('camadas'), 'Lançar vários nesta fatura') : null,
           meu ? h('button', { class: 'btn sec', type: 'button', onclick: () => __m_pages_fixos.formRecorrente(perfil, { tipo: 'CARTAO', cartao_id: id, divisao: 'DIVIDIDO', dia: 1, inicio: mes }, recarregar, { mes, novo: true }) }, ico('repetir'), 'Gasto fixo') : null,
-          meu && f.itens.some(i => !i.recorrente) ? h('button', { class: 'btn sec btn-selecionar', type: 'button', title: 'Marcar várias compras para excluir de uma vez', onclick: () => { selecao = selecao ? null : new Set(); desenharF(); } }, ico('ok'), 'Selecionar') : null, pagar)),
+          meu && f.itens.some(i => !i.recorrente) ? h('button', { class: 'btn sec btn-selecionar', type: 'button', title: 'Marcar várias compras para excluir de uma vez', onclick: () => { selecao = selecao ? null : new Set(); desenharF(); } }, ico('ok'), 'Selecionar') : null, pagar))),
       h('div', { class: 'kpis' },
         restrito ? null : h('div', { class: 'kpi' }, h('div', { class: 'r' }, 'Total da fatura'), h('div', { class: 'v' }, brl(f.total)), h('div', { class: 'd' }, f.itens.length + ' lançamento(s)')),
         h('div', { class: 'kpi neutro' }, h('div', { class: 'r' }, restrito ? 'Divididas com você' : 'Gastos divididos'), h('div', { class: 'v' }, brl(f.compartilhado)), h('div', { class: 'd' }, restrito ? f.itens.length + ' lançamento(s)' : 'dividido ou todo do outro')),
@@ -1896,33 +2340,56 @@ return { render, formCompra, formLote, formCartao, faturaSugerida };
 
 <script>/* pages/gastos */
 const __m_pages_gastos = (() => {
-const { h, limpar, brl, fmtDataCurta, hoje, lerValor, valorEdicao, primeiroNome, iniciais, ico } = __m_util;
-const { GET, POST, PUT, DEL, carregarDominios } = __m_api;
-const { cabPagina, seletorMes, tabela, modal, confirmar, toast, campo, select, segmentos, chipDivisao, chipForma, opcoesDivisao, campoCategoria, aposExcluir, ligarSugestao, barraFiltro } = __m_ui;
+const { h, limpar, brl, fmtData, fmtDataCurta, hoje, lerValor, valorEdicao, primeiroNome, iniciais, ico } = __m_util;
+const { GET, POST, PUT, DEL, carregarDominios, estado, lerTela } = __m_api;
+const { cabPagina, seletorMes, tabela, modal, confirmar, toast, campo, select, segmentos, chipDivisao, chipForma, opcoesDivisao, campoCategoria, aposExcluir, ligarSugestao, barraFiltro,
+  trocar, rotuloDia, campoData, ligarAutocompletar, lembrarDescricao, avisoSalvo, FORMAS } = __m_ui;
 
 async function formGasto(perfil, gasto, aoSalvar) {
   const dom = await carregarDominios(), modelo = !!(gasto && gasto._modelo), novo = !gasto || modelo; gasto = gasto || { data: hoje(), forma: 'PIX', divisao: 'DIVIDIDO' };   // V1.5: _modelo = "lançar de novo" (novo gasto já preenchido)
   const data = h('input', { type: 'date', value: gasto.data }), desc = h('input', { type: 'text', value: gasto.descricao || '', maxlength: 120, placeholder: 'ex.: Feira, Farmácia, Conta de luz…' });
-  const valor = h('input', { type: 'text', inputmode: 'decimal', value: gasto.valor != null && gasto.valor !== '' ? valorEdicao(gasto.valor) : '', placeholder: '0,00' });
+  const valor = h('input', { type: 'text', inputmode: 'decimal', value: gasto.valor != null && gasto.valor !== '' ? valorEdicao(gasto.valor) : '', placeholder: '0,00', title: 'Dá para fazer conta: 45,90+12' });
   const forma = segmentos([{ value: 'PIX', label: 'Pix' }, { value: 'DEBITO', label: 'Débito' }, { value: 'DINHEIRO', label: 'Dinheiro' }], gasto.forma);
   const info = h('div', { class: 'dica' }), divisao = segmentos(opcoesDivisao(perfil), gasto.divisao, () => atualizar());
   const cat = campoCategoria(dom, gasto.categoria), obs = h('input', { type: 'text', value: gasto.obs || '', maxlength: 300 }), msg = h('div', { class: 'erro-txt', role: 'alert' });
+  const feitos = h('div', { class: 'feitos', 'aria-live': 'polite' });   // V1.9: o que já foi lançado nesta janela ("Salvar e lançar outro")
   const outro = perfil.parceiro ? perfil.parceiro.apelido : 'a outra pessoa';
   ligarSugestao(desc, cat, dom);
+  // V1.9: completar pela descrição — escolher uma sugestão preenche categoria, divisão, forma e (se costuma se repetir) o valor
+  const caixaDesc = ligarAutocompletar(desc, 'P', x => {
+    const ci = cat.querySelector('input'); if (x.cat) { ci.value = x.cat; ci.dispatchEvent(new Event('input', { bubbles: true })); }
+    if (x.div && (x.div !== 'OUTRO' || perfil.parceiro)) divisao.definir(x.div); if (x.t === 'P' && x.forma) forma.definir(x.forma);
+    if (x.v && !(lerValor(valor.value) > 0)) valor.value = valorEdicao(x.v);
+    atualizar(); setTimeout(() => { valor.focus(); try { valor.select(); } catch (_) {} }, 0);
+  });
   function atualizar() {
     const v = lerValor(valor.value), d = divisao.valor();
     info.textContent = isNaN(v) || !v ? '' : d === 'DIVIDIDO' ? `${outro} vai te dever ${brl(Math.round(v * 50) / 100)} (metade).` : d === 'OUTRO' ? `${outro} vai te dever ${brl(v)} (o valor inteiro).` : 'Não entra no acerto: é só seu.';
   }
   valor.addEventListener('input', atualizar); atualizar();
-  modal({ titulo: modelo ? 'Lançar de novo' : novo ? 'Novo gasto no pix / débito' : 'Editar gasto', corpo: h('div', {},
+  const salvar = async (fechar, eOutro) => {
+    msg.textContent = ''; const v = lerValor(valor.value); if (isNaN(v) || v <= 0) { msg.textContent = 'Informe o valor.'; valor.focus(); return; }
+    const corpo = { data: data.value, descricao: desc.value, valor: v, forma: forma.valor(), divisao: divisao.valor(), categoria: cat.querySelector('input').value, obs: obs.value };
+    let r; try { r = novo ? await POST('/api/gastos', corpo) : await PUT('/api/gastos/' + gasto.id, corpo); } catch (e) { msg.textContent = e.message; return; }
+    lembrarDescricao({ d: corpo.descricao.trim(), t: 'P', cat: corpo.categoria, div: corpo.divisao, forma: corpo.forma, valor: v, data: corpo.data });
+    if (corpo.categoria && !dom.categorias.includes(corpo.categoria)) dom.categorias.push(corpo.categoria);
+    const mesA = r.mes_acerto || String(r.data).slice(0, 7), extra = mesA !== String(r.data).slice(0, 7) ? ` Conta no acerto de ${String(r.mes_acerto_rotulo || '').toLowerCase()}.` : '';
+    const texto = (novo ? `"${r.descricao}" lançado — ${brl(r.valor)}.` : 'Gasto atualizado.') + extra;
+    if (eOutro) {   // fica na janela: mantém data, forma e divisão; limpa o resto e volta para a descrição
+      desc.value = ''; valor.value = ''; obs.value = ''; cat.querySelector('input').value = ''; cat.querySelector('input').dispatchEvent(new Event('input', { bubbles: true })); atualizar();
+      feitos.prepend(h('div', { class: 'feito' }, ico('ok'), ` ${r.descricao} · ${brl(r.valor)}` + (extra ? ' ·' + extra : ''))); jan.marcarLimpo(); desc.focus();
+    } else fechar();
+    avisoSalvo(texto, { id: r.id, ver: () => estado.irPara('gastos', { mes: mesA }) }, aoSalvar && aoSalvar(r));
+  };
+  const jan = modal({ titulo: modelo ? 'Lançar de novo' : novo ? 'Novo gasto no pix / débito' : 'Editar gasto', corpo: h('div', {},
     h('div', { class: 'aviso info', style: { marginTop: '12px' } }, ico('usuario'), ' Pago por ', h('b', {}, novo ? 'você (' + perfil.nome + ')' : gasto.pago_por_nome), ' — quem lança é quem pagou.'),
-    h('div', { class: 'form-grade' }, campo('Descrição', desc, { obrig: true, classe: 'cheia' }), campo('Valor (R$)', valor, { obrig: true }), campo('Data', data, { obrig: true }),
+    feitos,
+    h('div', { class: 'form-grade' }, campo('Descrição', caixaDesc, { obrig: true, classe: 'cheia' }), campo('Valor (R$)', valor, { obrig: true }), campo('Data', campoData(data), { obrig: true }),
       campo('Forma de pagamento', forma.el, { obrig: true }), campo('Categoria', cat)),
     campo('Como dividir', divisao.el, { obrig: true }), info, campo('Observação', obs), msg),
-    botoes: [{ texto: 'Cancelar', classe: 'sec', onclick: c => c() }, { texto: 'Salvar', onclick: async c => {
-      msg.textContent = ''; const v = lerValor(valor.value); if (isNaN(v) || v <= 0) { msg.textContent = 'Informe o valor.'; return; }
-      const corpo = { data: data.value, descricao: desc.value, valor: v, forma: forma.valor(), divisao: divisao.valor(), categoria: cat.querySelector('input').value, obs: obs.value };
-      try { const r = novo ? await POST('/api/gastos', corpo) : await PUT('/api/gastos/' + gasto.id, corpo); c(); toast(novo ? 'Gasto lançado.' : 'Gasto atualizado.'); carregarDominios(true); aoSalvar && aoSalvar(r); } catch (e) { msg.textContent = e.message; } } }] });
+    botoes: [{ texto: 'Cancelar', classe: 'sec', onclick: c => c() },
+      novo ? { texto: 'Salvar e lançar outro', classe: 'sec', atalho: true, titulo: 'Salva e deixa a janela aberta para o próximo (Ctrl+Enter)', onclick: c => salvar(c, true) } : null,
+      { texto: 'Salvar', titulo: 'Enter', onclick: c => salvar(c, false) }].filter(Boolean) });
 }
 
 /** Lê o arquivo como texto: UTF-8 se for válido, senão Windows-1252 (comum em OFX de banco). */
@@ -1981,7 +2448,7 @@ async function formExtrato(perfil, aoSalvar) {
     } catch (e) { limpar(status); msg.textContent = e.message; }
   });
   const btnLancar = h('button', { class: 'btn', type: 'button' }, 'Lançar');
-  const mm = modal({ titulo: 'Importar extrato do banco', larga: true, corpo: h('div', {},
+  const mm = modal({ titulo: 'Importar extrato do banco', larga: true, enterSalva: false, corpo: h('div', {},
     h('div', { class: 'aviso info', style: { marginTop: '12px' } }, ico('info'), ' No app ou site do banco, exporte o extrato da conta em ', h('b', {}, 'OFX'), ' (Money/Quicken) ou ', h('b', {}, 'CSV'), '. Só as saídas entram, como gastos pagos por ', h('b', {}, 'você'), '. ',
       'Pagamento da fatura do cartão e aplicações vêm desmarcados, porque as compras do cartão já estão na fatura.'),
     campo('Arquivo do extrato (.ofx ou .csv)', arquivo), status, tabelaEl, resumo, msg),
@@ -1998,37 +2465,70 @@ async function formExtrato(perfil, aoSalvar) {
   });
 }
 
+/** V1.9: detalhes de um gasto (no celular, tocar na linha abre isto, com as ações). */
+function verGasto(g, perfil, aoMudar, mes) {
+  if (g.recorrente) { if (g.pago_por === perfil.email) __m_pages_fixos.abrirRecorrente(g.id, perfil, aoMudar, mes); return; }
+  const meu = g.pago_por === perfil.email;
+  const corpo = h('div', { class: 'linhas', style: { marginTop: '10px' } },
+    h('span', {}, 'Data'), h('span', {}, fmtData(g.data)), h('span', {}, 'Valor'), h('span', {}, h('b', {}, brl(g.valor))),
+    h('span', {}, 'Forma'), h('span', {}, chipForma(g.forma)), h('span', {}, 'Pago por'), h('span', {}, meu ? 'Você' : g.pago_por_nome),
+    h('span', {}, 'Divisão'), h('span', {}, chipDivisao(g.divisao, g.divisao_rotulo)), g.parte_outro ? [h('span', {}, meu ? 'A receber' : 'Você deve'), h('span', {}, brl(g.parte_outro))] : null,
+    g.categoria ? [h('span', {}, 'Categoria'), h('span', {}, g.categoria)] : null, g.obs ? [h('span', {}, 'Observação'), h('span', {}, g.obs)] : null,
+    g.mes_acerto_outro ? [h('span', {}, 'Acerto'), h('span', {}, 'conta em ' + g.mes_acerto_outro.toLowerCase())] : null);
+  const botoes = [{ texto: 'Fechar', classe: 'sec', onclick: c => c() }];
+  if (meu) botoes.unshift({ texto: 'Excluir', classe: 'perigo', onclick: async c => { if (!(await confirmar('Excluir gasto?', `Excluir "${g.descricao}" (${brl(g.valor)})?`, 'Excluir', true))) return; try { const rx = await DEL('/api/gastos/' + g.id); c(); aposExcluir(rx, 'Gasto excluído.', aoMudar); aoMudar && aoMudar(); } catch (e) { toast(e.message, true); } } },
+    { texto: 'Lançar de novo', classe: 'sec', onclick: c => { c(); formGasto(perfil, { _modelo: true, data: hoje(), descricao: g.descricao, valor: g.valor, forma: g.forma, divisao: g.divisao, categoria: g.categoria, obs: g.obs }, aoMudar); } },
+    { texto: 'Editar', onclick: c => { c(); formGasto(perfil, g, aoMudar); } });
+  modal({ titulo: g.descricao, corpo, botoes });
+}
+
 async function render(alvo, { perfil, dom }) {
-  let pessoa = '', mesAtual = null;
+  let pessoa = '', mesAtual = null, seq = 0; const guardaFiltro = {};   // V1.9: o filtro continua quando a lista se atualiza
   const resumo = h('div', {}), lista = h('div', {});
-  const sel = seletorMes(m => carregar(m)), recarregar = () => carregar(sel.valor());
-  const filtro = segmentos([{ value: '', label: 'Todos' }].concat(dom.usuarios.map(u => ({ value: u.email, label: u.email === perfil.email ? 'Meus' : 'De ' + u.apelido }))), '', v => { pessoa = v; recarregar(); });
+  const sel = seletorMes(m => carregar(m)), recarregar = () => carregar(sel.valor(), true);
+  estado.atualizarTela = recarregar;   // V1.9: lançou pelo topo → só esta lista se atualiza
+  const filtro = segmentos([{ value: '', label: 'Todos' }].concat(dom.usuarios.map(u => ({ value: u.email, label: u.email === perfil.email ? 'Meus' : 'De ' + u.apelido }))), '', v => { pessoa = v; carregar(sel.valor()); });
   alvo.append(cabPagina('Pix e débito', 'Gastos pagos na hora (pix, débito ou dinheiro). Quem lança é quem pagou; os divididos entram no acerto do mês. Os feitos do dia 1 ao 5 contam no mês anterior enquanto ele não for fechado.',
-    h('div', { class: 'acoes-linha' }, sel.el, h('button', { class: 'btn', type: 'button', onclick: () => formGasto(perfil, null, recarregar) }, ico('mais'), 'Novo gasto'), h('button', { class: 'btn sec', type: 'button', onclick: () => __m_pages_fixos.formRecorrente(perfil, { tipo: 'PIX', forma: 'PIX', divisao: 'DIVIDIDO', dia: 5, inicio: sel.valor() }, recarregar, { mes: sel.valor(), novo: true }) }, ico('repetir'), 'Gasto fixo'),
+    h('div', { class: 'acoes-linha' }, sel.el, h('button', { class: 'btn', type: 'button', onclick: () => formGasto(perfil, null, recarregar) }, ico('mais'), 'Novo', h('span', { class: 'txt-longo' }, ' gasto')), h('button', { class: 'btn sec', type: 'button', onclick: () => __m_pages_fixos.formRecorrente(perfil, { tipo: 'PIX', forma: 'PIX', divisao: 'DIVIDIDO', dia: 5, inicio: sel.valor() }, recarregar, { mes: sel.valor(), novo: true }) }, ico('repetir'), 'Gasto fixo'),
       h('button', { class: 'btn sec', type: 'button', onclick: () => formExtrato(perfil, recarregar) }, ico('arquivo'), 'Importar extrato'))), resumo, lista);
 
-  async function carregar(mes) {
-    mesAtual = mes; limpar(lista).append(h('p', { class: 'carregando' }, 'Carregando…'));
-    const r = await GET('/api/gastos?' + new URLSearchParams({ mes, pessoa })); if (mesAtual !== mes) return;
-    limpar(resumo).append(h('div', { class: 'kpis' }, r.totais.slice().sort((a, b) => (b.email === perfil.email) - (a.email === perfil.email)).map((t, i) => h('div', { class: 'kpi' + (i === 1 ? ' b' : '') },
+  // V1.9: sem "recarregar" — o que já foi visto aparece na hora e se confere por trás; depois de lançar, a lista se atualiza no lugar
+  function carregar(mes, silencioso) {
+    mesAtual = mes; const n = ++seq, vivo = () => n === seq && lista.isConnected;
+    return lerTela(['/api/gastos?' + new URLSearchParams({ mes, pessoa })], ([r]) => pintar(r, mes), { vivo, vizinhos: true,
+      carregando: silencioso ? null : () => { trocar(resumo); trocar(lista, h('p', { class: 'carregando' }, 'Carregando…')); } })
+      .catch(e => { if (vivo()) trocar(lista, h('div', { class: 'aviso erro' }, e.message)); });
+  }
+  function pintar(r, mes) {
+    trocar(resumo, h('div', { class: 'kpis' }, r.totais.slice().sort((a, b) => (b.email === perfil.email) - (a.email === perfil.email)).map((t, i) => h('div', { class: 'kpi' + (i === 1 ? ' b' : '') },
       h('div', { class: 'r' }, t.email === perfil.email ? 'Você pagou' : primeiroNome(t.nome) + ' pagou (dividido com você)'), h('div', { class: 'v' }, brl(t.total == null ? t.compartilhado : t.total)),
       h('div', { class: 'd' }, t.total == null ? `você deve ${brl(t.receber)} desses gastos` : `${brl(t.compartilhado)} dividido · a receber ${brl(t.receber)}`)))));
     // V1.5: filtros (texto, categoria, divisão) com o total do que está filtrado
-    const fb = barraFiltro({ itens: r.itens, perfil, aoMudar: () => desenhar() }), caixa = h('div', {}), subt = h('p', { class: 'sub' });
-    limpar(lista).append(h('div', { class: 'painel' }, h('div', { class: 'titulo-painel' }, h('div', {}, h('h2', {}, 'Lançamentos de ' + r.rotulo), subt), filtro.el), r.itens.length > 3 ? fb.el : null, caixa));
+    const fb = barraFiltro({ itens: r.itens, perfil, aoMudar: () => desenhar(), guardar: guardaFiltro }), caixa = h('div', {}), subt = h('p', { class: 'sub' });
+    const parceiro = perfil.parceiro ? perfil.parceiro.apelido : 'o outro';
     function desenhar() {
       const its = fb.aplicar(r.itens), total = its.reduce((s, g) => s + Number(g.valor), 0), filt = fb.ativo();
       subt.textContent = filt ? `${its.length} de ${r.itens.length} gasto(s) · filtrado: ${brl(total)}` : r.itens.length + ' gasto(s)';
-      limpar(caixa).append(tabela([{ titulo: 'Data', f: g => fmtDataCurta(g.data) }, { titulo: 'Descrição', f: g => h('div', {}, g.descricao, g.recorrente ? h('span', { class: 'chip fixo', style: { marginLeft: '6px' } }, ico('repetir'), 'fixo') : null, g.mes_acerto_outro ? h('span', { class: 'chip virada', style: { marginLeft: '6px' }, title: 'Feito até o dia 5, antes de fechar ' + g.mes_acerto_outro + ': entra no acerto desse mês' }, ico('calendario'), 'conta em ' + g.mes_acerto_outro.split(' de ')[0]) : null, g.categoria || g.obs ? h('div', { class: 'sec-txt' }, [g.categoria, g.obs].filter(Boolean).join(' · ')) : null) },
+      const chips = g => [g.recorrente ? h('span', { class: 'chip fixo' }, ico('repetir'), 'fixo') : null,
+        g.mes_acerto_outro ? h('span', { class: 'chip virada', title: 'Feito até o dia 5, antes de fechar ' + g.mes_acerto_outro + ': entra no acerto desse mês' }, ico('calendario'), 'conta em ' + g.mes_acerto_outro.split(' de ')[0].toLowerCase()) : null];
+      trocar(caixa, tabela([{ titulo: 'Data', f: g => fmtDataCurta(g.data) }, { titulo: 'Descrição', f: g => h('div', {}, g.descricao, chips(g).map(c => c && (c.style.marginLeft = '6px', c)), g.categoria || g.obs ? h('div', { class: 'sec-txt' }, [g.categoria, g.obs].filter(Boolean).join(' · ')) : null) },
         { titulo: 'Forma', f: g => chipForma(g.forma) }, { titulo: 'Pago por', f: g => h('span', { title: g.pago_por_nome }, g.pago_por === perfil.email ? 'Você' : primeiroNome(g.pago_por_nome)) },
         { titulo: 'Divisão', f: g => chipDivisao(g.divisao, g.divisao_rotulo) }, { titulo: 'Valor', num: true, f: g => brl(g.valor) }, { titulo: 'Outro deve', num: true, f: g => g.parte_outro ? brl(g.parte_outro) : '—' },
-        { titulo: '', f: g => g.recorrente ? (g.pago_por === perfil.email ? h('div', { class: 'acoes-linha' }, h('button', { class: 'btn sec mini', type: 'button', title: 'Editar gasto fixo', onclick: () => __m_pages_fixos.abrirRecorrente(g.id, perfil, recarregar, mesAtual) }, ico('editar'))) : '')
+        { titulo: '', f: g => g.recorrente ? (g.pago_por === perfil.email ? h('div', { class: 'acoes-linha' }, h('button', { class: 'btn sec mini', type: 'button', title: 'Editar gasto fixo', onclick: () => __m_pages_fixos.abrirRecorrente(g.id, perfil, recarregar, mes) }, ico('editar'))) : '')
           : g.pago_por === perfil.email ? h('div', { class: 'acoes-linha' }, h('button', { class: 'btn sec mini', type: 'button', title: 'Editar', onclick: () => formGasto(perfil, g, recarregar) }, ico('editar')),
           h('button', { class: 'btn sec mini', type: 'button', title: 'Lançar de novo (copia este gasto com a data de hoje)', 'aria-label': 'Lançar de novo', onclick: () => formGasto(perfil, { _modelo: true, data: hoje(), descricao: g.descricao, valor: g.valor, forma: g.forma, divisao: g.divisao, categoria: g.categoria, obs: g.obs }, recarregar) }, ico('copiar')),
           h('button', { class: 'btn perigo mini', type: 'button', title: 'Excluir', onclick: async () => { if (!(await confirmar('Excluir gasto?', `Excluir "${g.descricao}" (${brl(g.valor)})?`, 'Excluir', true))) return; try { const rx = await DEL('/api/gastos/' + g.id); aposExcluir(rx, 'Gasto excluído.', recarregar); recarregar(); } catch (e) { toast(e.message, true); } } }, ico('lixeira'))) : '' }],
-        its, { vazio: filt ? 'Nenhum gasto com esse filtro.' : 'Nenhum gasto em pix/débito neste mês.', rodape: ['', filt ? 'Total filtrado' : 'Total', '', '', '', brl(total), '', ''] }));
+        its, { vazio: filt ? 'Nenhum gasto com esse filtro.' : 'Nenhum gasto em pix/débito neste mês.', rodape: ['', filt ? 'Total filtrado' : 'Total', '', '', '', brl(total), '', ''],
+          // V1.9: agrupado por dia, com o total do dia; no celular, a linha mostra descrição e valor em destaque e o resto embaixo
+          grupo: { de: g => g.data, titulo: d => rotuloDia(d), total: l => brl(l.reduce((s, g) => s + Number(g.valor), 0)) },
+          resumo: g => h('div', { class: 'lin' }, h('div', { class: 'lin-a' }, h('b', {}, g.descricao), h('span', { class: 'lin-v' }, brl(g.valor))),
+            h('div', { class: 'lin-b' }, h('span', {}, [g.categoria, FORMAS[g.forma] || g.forma, g.divisao_rotulo, g.pago_por === perfil.email ? 'você pagou' : primeiroNome(g.pago_por_nome) + ' pagou'].filter(Boolean).join(' · ')),
+              g.parte_outro ? h('span', { class: 'lin-deve' }, (g.pago_por === perfil.email ? parceiro + ' deve ' : 'você deve ') + brl(g.parte_outro)) : null),
+            chips(g).some(Boolean) ? h('div', { class: 'lin-c' }, chips(g)) : null),
+          aoClicar: g => verGasto(g, perfil, recarregar, mes) }));
     }
     desenhar();
+    trocar(lista, h('div', { class: 'painel' }, h('div', { class: 'titulo-painel' }, h('div', {}, h('h2', {}, 'Lançamentos de ' + r.rotulo), subt), filtro.el), r.itens.length > 3 ? fb.el : null, caixa));
   }
   await carregar(sel.valor());
 }
@@ -2039,8 +2539,8 @@ return { render, formGasto, formExtrato };
 <script>/* pages/fixos */
 const __m_pages_fixos = (() => {
 const { h, limpar, brl, fmtData, hoje, lerValor, valorEdicao, primeiroNome, rotuloMes, rotuloMesCurto, somarMeses, ico } = __m_util;
-const { GET, POST, PUT, DEL, estado, carregarDominios } = __m_api;
-const { cabPagina, tabela, modal, confirmar, toast, campo, select, segmentos, chipDivisao, opcoesDivisao, campoCategoria, aposExcluir, ligarSugestao } = __m_ui;
+const { GET, POST, PUT, DEL, estado, carregarDominios, lerTela } = __m_api;
+const { cabPagina, tabela, modal, confirmar, toast, campo, select, segmentos, chipDivisao, opcoesDivisao, campoCategoria, aposExcluir, ligarSugestao, trocar } = __m_ui;
 
 /**
  * Cadastrar / alterar gasto fixo. Na alteração de um gasto que já tem meses passados, pergunta "a partir de qual mês"
@@ -2084,10 +2584,10 @@ async function formRecorrente(perfil, rc, aoSalvar, opcoes = {}) {
       msg.textContent = ''; const v = lerValor(valor.value); if (isNaN(v) || v <= 0) { msg.textContent = 'Informe o valor por mês.'; return; }
       const corpo = { tipo: tipo.valor(), cartao_id: cartao.value, forma: forma.valor(), descricao: desc.value, valor: v, dia: Number(dia.value), inicio: inicio.value, fim: fim.value, divisao: divisao.valor(), categoria: cat.querySelector('input').value, obs: obs.value };
       if (temPassado && aPartir.value) corpo.a_partir_de = aPartir.value;
-      try { novo ? await POST('/api/recorrentes', corpo) : await PUT('/api/recorrentes/' + rc.id, corpo); c(); toast(novo ? 'Gasto fixo cadastrado.' : 'Gasto fixo atualizado.'); carregarDominios(true); aoSalvar && aoSalvar(); }
+      try { novo ? await POST('/api/recorrentes', corpo) : await PUT('/api/recorrentes/' + rc.id, corpo); c(); toast(novo ? 'Gasto fixo cadastrado.' : 'Gasto fixo atualizado.'); const d0 = estado.dominios; if (d0 && corpo.categoria && !d0.categorias.includes(corpo.categoria)) d0.categorias.push(corpo.categoria); aoSalvar && aoSalvar(); }
       catch (e) { msg.textContent = e.message; } } }] });
 }
-async function abrirRecorrente(id, perfil, aoSalvar, mes) { try { formRecorrente(perfil, await GET('/api/recorrentes/' + id + (mes ? '?mes=' + mes : '')), aoSalvar, { mes }); } catch (e) { toast(e.message, true); } }
+async function abrirRecorrente(id, perfil, aoSalvar, mes) { try { formRecorrente(perfil, await GET('/api/recorrentes/' + id + (mes ? '?mes=' + mes : ''), { forcar: true }), aoSalvar, { mes }); } catch (e) { toast(e.message, true); } }
 /** Muda só a divisão de um gasto fixo a partir do mês (caixa "Dividir" da fatura / pix). */
 async function mudarDivisao(id, divisao, mes) { return PUT('/api/recorrentes/' + id, { divisao, a_partir_de: mes }); }
 function encerrar(rc, aoSalvar) {
@@ -2097,15 +2597,15 @@ function encerrar(rc, aoSalvar) {
 }
 
 async function render(alvo, { perfil }) {
-  let verEncerrados = false;
-  const resumo = h('div', {}), lista = h('div', {}), assin = h('div', {}), recarregar = () => carregar();
+  let verEncerrados = false, seq = 0, ultimo = null;
+  const resumo = h('div', {}), lista = h('div', {}), assin = h('div', {}), recarregar = () => carregar(true);
+  estado.atualizarTela = recarregar;   // V1.9
   alvo.append(cabPagina('Gastos fixos', 'Assinaturas e contas que se repetem todo mês com o mesmo valor. Cadastre uma vez: elas entram sozinhas nas faturas, nos pix/débito e no acerto de cada mês.',
     h('button', { class: 'btn', type: 'button', onclick: () => formRecorrente(perfil, null, recarregar) }, ico('mais'), 'Novo gasto fixo')), resumo, assin, lista);
   /** V1.5: compras que se repetem todo mês (parecem assinatura) — virar gasto fixo ou ignorar. */
-  async function carregarAssinaturas() {
-    let r; try { r = await GET('/api/assinaturas'); } catch (_) { return; }
-    limpar(assin); if (!r.itens.length) return;
-    assin.append(h('div', { class: 'painel assinaturas' }, h('div', { class: 'titulo-painel' }, h('div', {}, h('h2', {}, 'Parece assinatura'),
+  function pintarAssinaturas(r) {
+    if (!r || !r.itens || !r.itens.length) { trocar(assin); return; }
+    trocar(assin, h('div', { class: 'painel assinaturas' }, h('div', { class: 'titulo-painel' }, h('div', {}, h('h2', {}, 'Parece assinatura'),
       h('p', { class: 'sub' }, 'Lançamentos seus que se repetem quase todo mês com valor parecido. Virando gasto fixo, entram sozinhos todo mês — e você não precisa mais lançar à mão.'))),
       h('div', { class: 'cartoes-assin' }, r.itens.map(x => h('div', { class: 'assin' + (x.aumento ? ' subiu' : '') },
         h('div', { class: 'assin-topo' }, h('b', {}, x.descricao), h('span', { class: 'valor' }, brl(x.valor) + '/mês')),
@@ -2115,12 +2615,17 @@ async function render(alvo, { perfil }) {
         h('div', { class: 'acoes-linha' },
           h('button', { class: 'btn mini', type: 'button', onclick: () => formRecorrente(perfil, { tipo: x.origem === 'CARTAO' ? 'CARTAO' : 'PIX', cartao_id: x.cartao_id || undefined, forma: x.forma || 'PIX', descricao: x.descricao, categoria: x.categoria || 'Assinaturas', valor: x.valor, dia: x.dia, divisao: x.divisao, inicio: x.proximo_mes,
             obs: 'Criado a partir dos lançamentos repetidos' }, () => { toast(`A partir de ${rotuloMes(x.proximo_mes)} entra sozinho — não lance mais à mão.`); recarregar(); }, { mes: x.proximo_mes, novo: true }) }, ico('repetir'), 'Virar gasto fixo'),
-          h('button', { class: 'btn sec mini', type: 'button', onclick: async () => { try { await POST('/api/assinaturas/ignorar', { chave: x.chave }); toast('Certo, não vou mais sugerir este.'); carregarAssinaturas(); } catch (e) { toast(e.message, true); } } }, 'Não é assinatura')))))));
+          h('button', { class: 'btn sec mini', type: 'button', onclick: async () => { try { await POST('/api/assinaturas/ignorar', { chave: x.chave }); toast('Certo, não vou mais sugerir este.'); recarregar(); } catch (e) { toast(e.message, true); } } }, 'Não é assinatura')))))));
   }
-  async function carregar() {
-    limpar(lista).append(h('p', { class: 'carregando' }, 'Carregando…'));
-    const r = await GET('/api/recorrentes?mes=' + hoje().slice(0, 7)); carregarAssinaturas();
-    limpar(resumo).append(h('div', { class: 'kpis' }, r.totais.slice().sort((a, b) => (b.email === perfil.email) - (a.email === perfil.email)).map((t, i) => h('div', { class: 'kpi' + (i === 1 ? ' b' : '') },
+  // V1.9: a lista e as "parece assinatura" numa só ida; memória + conferência por trás
+  function carregar(silencioso) {
+    const n = ++seq, vivo = () => n === seq && lista.isConnected;
+    return lerTela(['/api/recorrentes?mes=' + hoje().slice(0, 7), '/api/assinaturas'], ([r, a]) => { ultimo = r; pintarAssinaturas(a); pintar(r); }, { vivo, opcional: ['/api/assinaturas'],
+      carregando: silencioso ? null : () => trocar(lista, h('p', { class: 'carregando' }, 'Carregando…')) })
+      .catch(e => { if (vivo()) trocar(lista, h('div', { class: 'aviso erro' }, e.message)); });
+  }
+  function pintar(r) {
+    trocar(resumo, h('div', { class: 'kpis' }, r.totais.slice().sort((a, b) => (b.email === perfil.email) - (a.email === perfil.email)).map((t, i) => h('div', { class: 'kpi' + (i === 1 ? ' b' : '') },
       h('div', { class: 'r' }, t.email === perfil.email ? 'Seus gastos fixos por mês' : 'Fixos de ' + primeiroNome(t.nome) + ' divididos com você'), h('div', { class: 'v' }, brl(t.total == null ? t.compartilhado : t.total)),
       h('div', { class: 'd' }, t.total == null ? `você deve ${brl(t.receber)} por mês desses gastos` : `o outro deve ${brl(t.receber)} por mês desses gastos`)))));
     const ativos = r.itens.filter(x => x.situacao === 'ativo' || x.situacao === 'futuro'), encerrados = r.itens.filter(x => x.situacao === 'encerrado' || x.situacao === 'alterado'), mostrar = verEncerrados ? r.itens : ativos;
@@ -2134,8 +2639,8 @@ async function render(alvo, { perfil }) {
         h('button', { class: 'btn sec mini', type: 'button', title: 'Editar', onclick: () => formRecorrente(perfil, x, recarregar) }, ico('editar')),
         x.situacao === 'ativo' || x.situacao === 'futuro' ? h('button', { class: 'btn sec mini', type: 'button', title: 'Encerrar', onclick: () => encerrar(x, recarregar) }, 'Encerrar') : null,
         h('button', { class: 'btn perigo mini', type: 'button', title: 'Excluir de todos os meses', onclick: async () => { if (!(await confirmar('Excluir gasto fixo?', `Excluir "${x.descricao}" de TODOS os meses, inclusive os passados? Para só parar de cobrar daqui pra frente, use "Encerrar".`, 'Excluir', true))) return; try { const rx = await DEL('/api/recorrentes/' + x.id); aposExcluir(rx, 'Gasto fixo excluído.', recarregar); recarregar(); } catch (e) { toast(e.message, true); } } }, ico('lixeira'))) : '' }];
-    limpar(lista).append(h('div', { class: 'painel' }, h('div', { class: 'titulo-painel' }, h('div', {}, h('h2', {}, 'Gastos fixos'), h('p', { class: 'sub' }, `${ativos.length} gasto(s) fixo(s)` + (encerrados.length ? ` · ${encerrados.length} no histórico (encerrados ou valores anteriores)` : ''))),
-        encerrados.length ? h('button', { class: 'btn sec mini', type: 'button', onclick: () => { verEncerrados = !verEncerrados; carregar(); } }, verEncerrados ? 'Esconder histórico' : 'Mostrar histórico') : null),
+    trocar(lista, h('div', { class: 'painel' }, h('div', { class: 'titulo-painel' }, h('div', {}, h('h2', {}, 'Gastos fixos'), h('p', { class: 'sub' }, `${ativos.length} gasto(s) fixo(s)` + (encerrados.length ? ` · ${encerrados.length} no histórico (encerrados ou valores anteriores)` : ''))),
+        encerrados.length ? h('button', { class: 'btn sec mini', type: 'button', onclick: () => { verEncerrados = !verEncerrados; pintar(ultimo); } }, verEncerrados ? 'Esconder histórico' : 'Mostrar histórico') : null),
       tabela(cols, mostrar, { vazio: 'Nenhum gasto fixo ainda. Cadastre assinaturas (Netflix, Spotify, academia) e contas fixas (aluguel, condomínio, internet).', aoClicar: x => x.dono === perfil.email && formRecorrente(perfil, x, recarregar) }),
       h('p', { class: 'dica', style: { marginTop: '10px' } }, 'Mudou o valor? Edite e escolha "a partir de qual mês" — os meses anteriores não mudam. Cancelou? Use "Encerrar".')));
   }
@@ -2148,8 +2653,8 @@ return { render, formRecorrente, abrirRecorrente, mudarDivisao, encerrar };
 <script>/* pages/metas */
 const __m_pages_metas = (() => {
 const { h, limpar, brl, fmtData, hoje, lerValor, valorEdicao, primeiroNome, rotuloMes, rotuloMesCurto, somarMeses, ico } = __m_util;
-const { GET, POST, PUT, DEL, estado } = __m_api;
-const { cabPagina, tabela, modal, confirmar, toast, campo, segmentos, aposExcluir } = __m_ui;
+const { GET, POST, PUT, DEL, estado, lerTela } = __m_api;
+const { cabPagina, tabela, modal, confirmar, toast, campo, segmentos, aposExcluir, trocar } = __m_ui;
 
 const CATS = [{ value: 'VIAGEM', label: 'Viagem', icone: 'aviao' }, { value: 'CARRO', label: 'Carro', icone: 'carro' }, { value: 'CASA', label: 'Casa', icone: 'home' },
   { value: 'RESERVA', label: 'Reserva', icone: 'escudo' }, { value: 'ESTUDOS', label: 'Estudos', icone: 'livro' }, { value: 'OUTRO', label: 'Outro', icone: 'alvo' }];
@@ -2278,26 +2783,32 @@ function blocoReserva(rs, perfil, recarregar) {
     h('button', { class: 'btn', type: 'button', onclick: criar }, ico(tem ? 'editar' : 'mais'), tem ? 'Atualizar o valor da meta' : 'Criar meta de reserva')));
 }
 async function render(alvo, { perfil }) {
-  const topo = h('div', {}), lista = h('div', {}), recarregar = () => carregar();
+  const topo = h('div', {}), lista = h('div', {}), recarregar = () => carregar(true); let seq = 0;
+  estado.atualizarTela = recarregar;   // V1.9
   alvo.append(cabPagina('Metas', 'Viagem, troca de carro, reserva… Diga quanto e até quando: o app calcula quanto guardar por mês e acompanha o que vocês já separaram.',
     h('button', { class: 'btn', type: 'button', onclick: () => formMeta(perfil, null, recarregar) }, ico('mais'), 'Nova meta')), topo, lista);
-  async function carregar() {
-    limpar(lista).append(h('p', { class: 'carregando' }, 'Carregando…'));
-    const [r, rs] = await Promise.all([GET('/api/metas'), GET('/api/metas/reserva').catch(() => null)]), ativas = r.metas.filter(x => x.ativa), fechadas = r.metas.filter(x => !x.ativa); ultimo = r;
-    limpar(topo);
-    if (ativas.length) topo.append(h('div', { class: 'kpis' },
+  // V1.9: metas e reserva numa só ida; memória + conferência por trás
+  function carregar(silencioso) {
+    const n = ++seq, vivo = () => n === seq && lista.isConnected;
+    return lerTela(['/api/metas', '/api/metas/reserva'], ([r, rs]) => pintar(r, rs), { vivo, opcional: ['/api/metas/reserva'], carregando: silencioso ? null : () => trocar(lista, h('p', { class: 'carregando' }, 'Carregando…')) })
+      .catch(e => { if (vivo()) trocar(lista, h('div', { class: 'aviso erro' }, e.message)); });
+  }
+  function pintar(r, rs) {
+    const ativas = r.metas.filter(x => x.ativa), fechadas = r.metas.filter(x => !x.ativa); ultimo = r;
+    const pTopo = [], pLista = [];
+    if (ativas.length) pTopo.push(h('div', { class: 'kpis' },
       h('div', { class: 'kpi verde' }, h('div', { class: 'r' }, 'Falta guardar em ' + r.rotulo), h('div', { class: 'v' }, brl(r.total_falta_no_mes)), h('div', { class: 'd' }, `plano: ${brl(r.total_por_mes)} por mês em ${ativas.length} meta(s)`)),
       r.pessoas.slice().sort((a, b) => (a.email === perfil.email ? -1 : 0) - (b.email === perfil.email ? -1 : 0)).map((p, i) => h('div', { class: 'kpi' + (i === 1 ? ' b' : '') }, h('div', { class: 'r' }, (p.email === perfil.email ? 'Sua parte' : 'Parte de ' + primeiroNome(p.nome)) + ' que falta este mês'), h('div', { class: 'v' }, brl(p.falta_no_mes)),
         h('div', { class: 'd' }, `plano: ${brl(p.por_mes)} por mês` + (p.pct_renda != null ? ` · ${String(p.pct_renda).replace('.', ',')}% dos ganhos` : ''))))));
-    if (ativas.length && r.renda_total > 0) topo.append(h('div', { class: 'aviso ' + (r.total_por_mes <= r.capacidade_total ? 'ok' : 'atencao') },
+    if (ativas.length && r.renda_total > 0) pTopo.push(h('div', { class: 'aviso ' + (r.total_por_mes <= r.capacidade_total ? 'ok' : 'atencao') },
       r.total_por_mes <= r.capacidade_total ? ico('ok') : ico('alerta'), ` Ganhos de vocês: ${brl(r.renda_total)}/mês. Depois dos gastos (média dos últimos 3 meses), sobra em média ${brl(r.capacidade_total)}/mês — `,
       r.total_por_mes <= r.capacidade_total ? h('b', {}, `as metas (${brl(r.total_por_mes)}/mês) cabem no orçamento.`) : h('b', {}, `as metas pedem ${brl(r.total_por_mes)}/mês, ${brl(r.total_por_mes - r.capacidade_total)} acima do que costuma sobrar.`)));
-    else if (ativas.length && !(r.renda_total > 0)) topo.append(h('div', { class: 'aviso info' }, 'Cadastre os ganhos (menu Ganhos) para ver se as metas cabem no orçamento de vocês.'));
-    if (rs && rs.tem_dados) topo.append(blocoReserva(rs, perfil, recarregar));
-    limpar(lista);
-    if (!r.metas.length) { lista.append(h('div', { class: 'painel' }, h('div', { class: 'vazio' }, 'Nenhuma meta ainda. Crie a primeira — por exemplo, “Viagem de férias”: R$ 12.000 até dezembro do ano que vem.', h('div', { style: { marginTop: '12px' } }, h('button', { class: 'btn', type: 'button', onclick: () => formMeta(perfil, null, recarregar) }, ico('mais'), 'Nova meta'))))); return; }
-    lista.append(h('div', { class: 'metas' }, ativas.map(x => cartaoMeta(x, perfil, recarregar))));
-    if (fechadas.length) lista.append(h('details', { style: { marginTop: '16px' } }, h('summary', { style: { cursor: 'pointer', fontWeight: 600 } }, `Metas concluídas (${fechadas.length})`), h('div', { class: 'metas', style: { marginTop: '10px' } }, fechadas.map(x => cartaoMeta(x, perfil, recarregar)))));
+    else if (ativas.length && !(r.renda_total > 0)) pTopo.push(h('div', { class: 'aviso info' }, 'Cadastre os ganhos (menu Ganhos) para ver se as metas cabem no orçamento de vocês.'));
+    if (rs && rs.tem_dados) pTopo.push(blocoReserva(rs, perfil, recarregar));
+    if (!r.metas.length) { pLista.push(h('div', { class: 'painel' }, h('div', { class: 'vazio' }, 'Nenhuma meta ainda. Crie a primeira — por exemplo, “Viagem de férias”: R$ 12.000 até dezembro do ano que vem.', h('div', { style: { marginTop: '12px' } }, h('button', { class: 'btn', type: 'button', onclick: () => formMeta(perfil, null, recarregar) }, ico('mais'), 'Nova meta'))))); trocar(topo, pTopo); trocar(lista, pLista); return; }
+    pLista.push(h('div', { class: 'metas' }, ativas.map(x => cartaoMeta(x, perfil, recarregar))));
+    if (fechadas.length) pLista.push(h('details', { style: { marginTop: '16px' } }, h('summary', { style: { cursor: 'pointer', fontWeight: 600 } }, `Metas concluídas (${fechadas.length})`), h('div', { class: 'metas', style: { marginTop: '10px' } }, fechadas.map(x => cartaoMeta(x, perfil, recarregar)))));
+    trocar(topo, pTopo); trocar(lista, pLista);
   }
   await carregar();
 }
@@ -2308,8 +2819,8 @@ return { render, formMeta };
 <script>/* pages/ganhos */
 const __m_pages_ganhos = (() => {
 const { h, limpar, brl, hoje, lerValor, valorEdicao, primeiroNome, rotuloMes, rotuloMesCurto, somarMeses, ico } = __m_util;
-const { GET, POST, PUT, DEL, estado } = __m_api;
-const { cabPagina, seletorMes, tabela, modal, confirmar, toast, campo, select, segmentos, aposExcluir } = __m_ui;
+const { GET, POST, PUT, DEL, estado, lerTela } = __m_api;
+const { cabPagina, seletorMes, tabela, modal, confirmar, toast, campo, select, segmentos, aposExcluir, trocar } = __m_ui;
 
 function formGanho(perfil, g, aoSalvar, mesVisto) {
   const novo = !g || !g.id, mesAtual = hoje().slice(0, 7); g = g || { tipo: 'FIXA', dia: 5, inicio: mesVisto || mesAtual };
@@ -2343,14 +2854,19 @@ function encerrar(g, aoSalvar) {
 }
 
 async function render(alvo, { perfil }) {
-  let mesAtual = null; const resumo = h('div', {}), lista = h('div', {});
-  const sel = seletorMes(m => carregar(m)), recarregar = () => carregar(sel.valor());
+  let mesAtual = null, seq = 0; const resumo = h('div', {}), lista = h('div', {});
+  const sel = seletorMes(m => carregar(m)), recarregar = () => carregar(sel.valor(), true);
+  estado.atualizarTela = recarregar;   // V1.9
   alvo.append(cabPagina('Ganhos', 'O que entra para cada um. É a base do "disponível para gastar" do Início e do quanto dá para guardar nas metas.',
-    h('div', { class: 'acoes-linha' }, sel.el, h('button', { class: 'btn', type: 'button', onclick: () => formGanho(perfil, null, recarregar, sel.valor()) }, ico('mais'), 'Novo ganho'))), resumo, lista);
-  async function carregar(mes) {
-    mesAtual = mes; limpar(lista).append(h('p', { class: 'carregando' }, 'Carregando…'));
-    const r = await GET('/api/rendas?mes=' + mes); if (mesAtual !== mes) return;
-    limpar(resumo).append(h('div', { class: 'kpis' }, h('div', { class: 'kpi verde' }, h('div', { class: 'r' }, 'Ganhos do casal em ' + r.rotulo), h('div', { class: 'v' }, brl(r.total))),
+    h('div', { class: 'acoes-linha' }, sel.el, h('button', { class: 'btn', type: 'button', onclick: () => formGanho(perfil, null, recarregar, sel.valor()) }, ico('mais'), 'Novo', h('span', { class: 'txt-longo' }, ' ganho')))), resumo, lista);
+  // V1.9: sem recarregar — memória + conferência por trás
+  function carregar(mes, silencioso) {
+    mesAtual = mes; const n = ++seq, vivo = () => n === seq && lista.isConnected;
+    return lerTela(['/api/rendas?mes=' + mes], ([r]) => pintar(r, mes), { vivo, vizinhos: true, carregando: silencioso ? null : () => { trocar(resumo); trocar(lista, h('p', { class: 'carregando' }, 'Carregando…')); } })
+      .catch(e => { if (vivo()) trocar(lista, h('div', { class: 'aviso erro' }, e.message)); });
+  }
+  function pintar(r, mes) {
+    trocar(resumo, h('div', { class: 'kpis' }, h('div', { class: 'kpi verde' }, h('div', { class: 'r' }, 'Ganhos do casal em ' + r.rotulo), h('div', { class: 'v' }, brl(r.total))),
       r.pessoas.slice().sort((a, b) => (a.email === perfil.email ? -1 : 0) - (b.email === perfil.email ? -1 : 0)).map((p, i) => h('div', { class: 'kpi' + (i === 1 ? ' b' : '') }, h('div', { class: 'r' }, p.email === perfil.email ? 'Seus ganhos' : 'Ganhos de ' + primeiroNome(p.nome)), h('div', { class: 'v' }, brl(p.total))))));
     const ativos = r.itens.filter(x => x.situacao !== 'encerrado'), antigos = r.itens.filter(x => x.situacao === 'encerrado');
     const cols = [{ titulo: 'Ganho', f: x => h('div', {}, x.descricao, x.obs ? h('div', { class: 'sec-txt' }, x.obs) : null) },
@@ -2362,7 +2878,7 @@ async function render(alvo, { perfil }) {
       { titulo: '', f: x => x.pessoa === perfil.email ? h('div', { class: 'acoes-linha' }, h('button', { class: 'btn sec mini', type: 'button', title: 'Editar', onclick: () => formGanho(perfil, x, recarregar, mes) }, ico('editar')),
         x.tipo === 'FIXA' && x.situacao !== 'encerrado' ? h('button', { class: 'btn sec mini', type: 'button', onclick: () => encerrar(x, recarregar) }, 'Encerrar') : null,
         h('button', { class: 'btn perigo mini', type: 'button', title: 'Excluir', onclick: async () => { if (!(await confirmar('Excluir ganho?', `Excluir "${x.descricao}" de todos os meses? Para parar daqui pra frente, use "Encerrar".`, 'Excluir', true))) return; try { const rx = await DEL('/api/rendas/' + x.id); aposExcluir(rx, 'Ganho excluído.', recarregar); recarregar(); } catch (e) { toast(e.message, true); } } }, ico('lixeira'))) : '' }];
-    limpar(lista).append(h('div', { class: 'painel' }, h('h2', {}, 'Ganhos cadastrados'), h('p', { class: 'sub' }, 'Salário e outros ganhos que se repetem: "Todo mês". Extras: "Só um mês".'),
+    trocar(lista, h('div', { class: 'painel' }, h('h2', {}, 'Ganhos cadastrados'), h('p', { class: 'sub' }, 'Salário e outros ganhos que se repetem: "Todo mês". Extras: "Só um mês".'),
       tabela(cols, ativos, { vazio: 'Nenhum ganho cadastrado. Comece pelo salário de cada um.' }),
       antigos.length ? h('details', { style: { marginTop: '12px' } }, h('summary', { style: { cursor: 'pointer', fontWeight: 600 } }, `Encerrados e valores anteriores (${antigos.length})`), h('div', { style: { marginTop: '8px' } }, tabela(cols, antigos))) : null));
   }
@@ -2375,10 +2891,10 @@ return { render, formGanho };
 <script>/* pages/acerto */
 const __m_pages_acerto = (() => {
 const { h, limpar, brl, fmtData, fmtDataCurta, hoje, lerValor, valorEdicao, primeiroNome, iniciais, ico, mesReferencia, rotuloMes } = __m_util;
-const { GET, POST, DEL, baixar, estado, carregarDominios } = __m_api;
+const { GET, POST, DEL, baixar, estado, carregarDominios, lerTela } = __m_api;
 // V1.6.1: depois de fechar/reabrir, pergunta ao servidor qual mês as telas devem abrir
 const atualizarReferencia = async () => { try { await carregarDominios(true); } catch (_) {} };
-const { cabPagina, seletorMes, tabela, modal, confirmar, toast, campo, segmentos, chipDivisao, aposExcluir } = __m_ui;
+const { cabPagina, seletorMes, tabela, modal, confirmar, toast, campo, segmentos, chipDivisao, aposExcluir, trocar } = __m_ui;
 const { fraseAcerto } = __m_pages_resumo;
 
 function formAcerto(perfil, ac, aoSalvar) {
@@ -2396,35 +2912,41 @@ function formAcerto(perfil, ac, aoSalvar) {
 }
 
 async function render(alvo, { perfil }) {
-  let mesAtual = null;
+  let mesAtual = null, seq = 0;
   const corpo = h('div', {}), hist = h('div', {});
-  const sel = seletorMes(m => carregar(m)), recarregar = () => carregar(sel.valor());
+  const sel = seletorMes(m => carregar(m)), recarregar = () => carregar(sel.valor(), true);
+  estado.atualizarTela = recarregar;   // V1.9
   alvo.append(cabPagina('Acerto do mês', 'Quanto cada um deve ao outro: parcelas divididas das faturas que vencem no mês + pix/débito divididos do mês.',
     h('div', { class: 'acoes-linha' }, sel.el, h('button', { class: 'btn sec', type: 'button', onclick: () => baixar('/api/exportar.csv?mes=' + sel.valor(), 'contas.csv').catch(e => toast(e.message, true)) }, ico('baixar'), 'Exportar')) ), corpo, hist);
 
-  async function carregar(mes) {
-    mesAtual = mes; limpar(corpo).append(h('p', { class: 'carregando' }, 'Carregando…'));
-    const [ac, hs] = await Promise.all([GET('/api/acerto?mes=' + mes), GET('/api/acerto/historico')]); if (mesAtual !== mes) return;
-    limpar(corpo); limpar(hist);
-    if (!ac.completo) { corpo.append(h('div', { class: 'aviso info' }, 'O acerto aparece quando as duas pessoas tiverem conta no app. Peça para a outra pessoa abrir o mesmo link e clicar em “Criar conta”.')); return; }
+  // V1.9: sem recarregar — o que já foi visto aparece na hora e se confere por trás; depois de registrar, a tela se atualiza no lugar
+  function carregar(mes, silencioso) {
+    mesAtual = mes; const n = ++seq, vivo = () => n === seq && corpo.isConnected;
+    return lerTela(['/api/acerto?mes=' + mes, '/api/acerto/historico'], ([ac, hs]) => pintar(ac, hs, mes), { vivo, vizinhos: true,
+      carregando: silencioso ? null : () => { trocar(corpo, h('p', { class: 'carregando' }, 'Carregando…')); trocar(hist); } })
+      .catch(e => { if (vivo()) trocar(corpo, h('div', { class: 'aviso erro' }, e.message)); });
+  }
+  function pintar(ac, hs, mes) {
+    const partes = [], partesH = [];
+    if (!ac.completo) { trocar(corpo, h('div', { class: 'aviso info' }, 'O acerto aparece quando as duas pessoas tiverem conta no app. Peça para a outra pessoa abrir o mesmo link e clicar em “Criar conta”.')); trocar(hist); return; }
     const [a, b] = ac.pessoas;
     // destaque
     let frase, det, zerado = false;
     if (!ac.devido && !ac.pendente) { frase = ['Nada a acertar em ' + ac.rotulo]; det = 'Sem gastos divididos no mês, ou os dois lados se compensam.'; zerado = true; }
     else if (!ac.pendente) { frase = ['Contas acertadas ✓']; det = `Saldo do mês de ${brl(ac.devido)} já acertado.`; zerado = true; }
     else { frase = fraseAcerto(ac.pendente, perfil, ac.pendente.valor); det = ac.pago ? `Saldo do mês: ${brl(ac.devido)} · já acertado: ${brl(ac.pago)}.` : `${primeiroNome(a.nome)} tem a receber ${brl(a.receber)} e ${primeiroNome(b.nome)} tem a receber ${brl(b.receber)}: a diferença é ${brl(ac.devido)}.`; }
-    corpo.append(h('div', { class: 'destaque' + (zerado ? ' zerado' : '') }, h('div', { class: 'txt' }, h('div', { class: 'r' }, 'Resultado de ' + ac.rotulo), h('div', { class: 'frase' }, frase), h('div', { class: 'd' }, det)),
+    partes.push(h('div', { class: 'destaque' + (zerado ? ' zerado' : '') }, h('div', { class: 'txt' }, h('div', { class: 'r' }, 'Resultado de ' + ac.rotulo), h('div', { class: 'frase' }, frase), h('div', { class: 'd' }, det)),
       ac.fechado ? null : h('button', { class: 'btn', type: 'button', onclick: () => formAcerto(perfil, ac, recarregar) }, ico('troca'), 'Registrar acerto')));
     // V1.5: fechamento do mês — depois do acerto, trava o que muda os números do mês (reabrir fica registrado e avisa o outro)
     const prazo = ac.prazo_fechar ? fmtData(ac.prazo_fechar) : '';   // V1.6: cada mês pode ser fechado até o dia 5 do mês seguinte
-    if (ac.fechado) corpo.append(h('div', { class: 'aviso fechado' }, ico('cadeado'), h('span', {}, ` ${ac.rotulo} está fechado (por ${primeiroNome(ac.fechado.por_nome)} em ${fmtData(String(ac.fechado.em).slice(0, 10))}). Lançamentos que mudam os valores deste mês ficam travados; descrição e categoria ainda podem ser corrigidas. `),
+    if (ac.fechado) partes.push(h('div', { class: 'aviso fechado' }, ico('cadeado'), h('span', {}, ` ${ac.rotulo} está fechado (por ${primeiroNome(ac.fechado.por_nome)} em ${fmtData(String(ac.fechado.em).slice(0, 10))}). Lançamentos que mudam os valores deste mês ficam travados; descrição e categoria ainda podem ser corrigidas. `),
       h('button', { class: 'btn sec mini', type: 'button', onclick: async () => { if (!(await confirmar('Reabrir ' + ac.rotulo + '?', 'Os lançamentos deste mês voltam a poder ser alterados. ' + (perfil.parceiro ? perfil.parceiro.apelido + ' será avisado(a).' : ''), 'Reabrir'))) return; try { await POST('/api/meses/' + mes + '/reabrir', {}); atualizarReferencia(); toast('Mês reaberto.'); recarregar(); } catch (e) { toast(e.message, true); } } }, 'Reabrir o mês')));
-    else if (ac.pode_fechar) corpo.append(h('div', { class: 'aviso info fechar-mes' }, ico('cadeado'), h('span', {}, (ac.pendente ? ' Quando o acerto estiver feito, feche o mês: os números dele não mudam mais sem querer.' : ' Tudo acertado? Feche o mês para os números dele não mudarem sem querer.') + (prazo ? ` Dá para fechar até ${prazo}. ` : ' ')),
+    else if (ac.pode_fechar) partes.push(h('div', { class: 'aviso info fechar-mes' }, ico('cadeado'), h('span', {}, (ac.pendente ? ' Quando o acerto estiver feito, feche o mês: os números dele não mudam mais sem querer.' : ' Tudo acertado? Feche o mês para os números dele não mudarem sem querer.') + (prazo ? ` Dá para fechar até ${prazo}. ` : ' ')),
       h('button', { class: 'btn sec mini', type: 'button', onclick: async () => { if (!(await confirmar('Fechar ' + ac.rotulo + '?', (ac.pendente ? `Ainda falta acertar ${brl(ac.pendente.valor)}. ` : '') + 'Compras, pix e gastos fixos que mudam os valores deste mês ficam travados até alguém reabrir. Marcar fatura ou conta como paga continua liberado.', 'Fechar o mês'))) return; try { await POST('/api/meses/' + mes + '/fechar', {}); const antes = mesReferencia(); await atualizarReferencia(); const ref = mesReferencia(); if (ref !== antes) { estado.mes = ref; toast(ac.rotulo + ' fechado. Agora o app já mostra ' + rotuloMes(ref).toLowerCase() + '.'); } else toast(ac.rotulo + ' fechado.'); recarregar(); } catch (e) { toast(e.message, true); } } }, 'Fechar o mês')));
     // comparação
     const tot = v => v == null ? h('span', { title: 'Privado: você vê só o que é dividido' }, '—') : brl(v);
     const linha = (rot, fa, fb, cls) => [h('td', { class: cls || '' }, rot), h('td', { class: 'num ' + (cls || '') }, fa), h('td', { class: 'num ' + (cls || '') }, fb)];
-    corpo.append(h('div', { class: 'grade g2' },
+    partes.push(h('div', { class: 'grade g2' },
       h('div', { class: 'painel' }, h('h2', {}, 'Como chegamos nesse valor'), h('p', { class: 'sub' }, '“A receber” = metade do que foi dividido + o valor inteiro do que era só do outro. Os totais do outro são privados (—).'),
         h('div', { class: 'tabela-wrap compacta' }, h('table', { class: 't' }, h('thead', {}, h('tr', {}, h('th', {}, ''), h('th', { class: 'num' }, a.nome), h('th', { class: 'num' }, b.nome))),
           h('tbody', {},
@@ -2439,16 +2961,17 @@ async function render(alvo, { perfil }) {
           ac.acertos, { vazio: 'Nenhum acerto registrado neste mês.' }),
         ac.pendente ? h('div', { class: 'aviso atencao' }, 'Falta acertar ', h('b', {}, brl(ac.pendente.valor)), ` (${primeiroNome(ac.pendente.devedor.nome)} → ${primeiroNome(ac.pendente.credor.nome)}).`) : null)));
     // itens
-    corpo.append(h('div', { class: 'painel' }, h('h2', {}, 'Lançamentos que entram no acerto'), h('p', { class: 'sub' }, 'Só o que foi dividido ou é todo do outro. Lançamentos “só meu” não aparecem aqui.'),
+    partes.push(h('div', { class: 'painel' }, h('h2', {}, 'Lançamentos que entram no acerto'), h('p', { class: 'sub' }, 'Só o que foi dividido ou é todo do outro. Lançamentos “só meu” não aparecem aqui.'),
       tabela([{ titulo: 'Data', f: i => fmtDataCurta(i.data) }, { titulo: 'Descrição', f: i => h('div', {}, i.descricao, h('div', { class: 'sec-txt' }, i.origem === 'CARTAO' ? `${i.cartao} · parcela ${i.parcela}` : ({ PIX: 'Pix', DEBITO: 'Débito', DINHEIRO: 'Dinheiro' }[i.forma] || i.forma))) },
         { titulo: 'Pago por', f: i => i.pagador === perfil.email ? 'Você' : primeiroNome(i.pagador_nome) }, { titulo: 'Divisão', f: i => chipDivisao(i.divisao, i.divisao_rotulo) },
         { titulo: 'Valor', num: true, f: i => brl(i.valor) }, { titulo: 'O outro deve', num: true, f: i => brl(i.parte) }], ac.itens, { vazio: 'Nenhum lançamento dividido neste mês.' })));
     // histórico
-    hist.append(h('div', { class: 'painel' }, h('div', { class: 'titulo-painel' }, h('div', {}, h('h2', {}, 'Histórico dos meses'), h('p', { class: 'sub' }, 'Clique em um mês para abrir.'))),
+    partesH.push(h('div', { class: 'painel' }, h('div', { class: 'titulo-painel' }, h('div', {}, h('h2', {}, 'Histórico dos meses'), h('p', { class: 'sub' }, 'Clique em um mês para abrir.'))),
       hs.aberto ? h('div', { class: 'aviso atencao' }, ico('alerta'), ` Somando todos os meses, ${primeiroNome(hs.aberto.devedor.nome)} ainda deve ${brl(hs.aberto.valor)} a ${primeiroNome(hs.aberto.credor.nome)}.`) : h('div', { class: 'aviso ok' }, ico('ok'), ' Todos os meses estão acertados.'),
       tabela([{ titulo: 'Mês', f: m => m.rotulo }, { titulo: 'Resultado', f: m => m.devedor ? `${primeiroNome(m.devedor.nome)} devia ${brl(m.devido)} a ${primeiroNome(m.credor.nome)}` : 'sem saldo' },
         { titulo: 'Acertado', num: true, f: m => brl(m.pago) }, { titulo: 'Situação', f: m => m.pendente ? h('span', { class: 'chip aberta' }, `falta ${brl(m.pendente.valor)}`) : h('span', { class: 'chip paga' }, 'acertado') }],
         hs.meses, { vazio: 'Ainda não há meses com lançamentos.', aoClicar: m => { const inp = sel.el.querySelector('input[type=month]'); inp.value = m.mes; inp.dispatchEvent(new Event('change')); window.scrollTo(0, 0); } })));
+    trocar(corpo, partes); trocar(hist, partesH);
   }
   await carregar(sel.valor());
 }
@@ -2604,27 +3127,34 @@ return { render };
 <script>/* pages/conferencia — V1.2 (do SIG: "Qualidade dos dados") */
 const __m_pages_conferencia = (() => {
 const { h, limpar, ico } = __m_util;
-const { GET, POST, estado } = __m_api;
-const { cabPagina, toast } = __m_ui;
+const { GET, POST, estado, lerTela } = __m_api;
+const { cabPagina, toast, trocar } = __m_ui;
 async function render(alvo, { ir }) {
   const corpo = h('div', {});
   alvo.append(cabPagina('Conferência dos dados', 'O que costuma ser erro de digitação ou esquecimento nos seus lançamentos. Nada muda sozinho: toque no item para abrir a tela onde se corrige.',
-    h('button', { class: 'btn sec', type: 'button', onclick: () => carregar() }, ico('repetir'), 'Conferir de novo')), corpo);
-  async function carregar() {
-    limpar(corpo).append(h('p', { class: 'carregando' }, 'Conferindo…'));
-    const r = await GET('/api/conferencia');
-    limpar(corpo);
-    if (!r.grupos.length) corpo.append(h('div', { class: 'aviso ok' }, ico('ok'), ' Tudo certo: nenhum lançamento repetido, sem categoria, com data estranha ou fatura esquecida.'));
-    else corpo.append(h('div', { class: 'aviso info' }, ico('info'), ` ${r.total} ${r.total === 1 ? 'ponto para conferir' : 'pontos para conferir'}.`));
-    r.grupos.forEach(g => corpo.append(h('div', { class: 'painel conf-grupo' },
+    h('button', { class: 'btn sec', type: 'button', onclick: () => carregar(false, true) }, ico('repetir'), 'Conferir de novo')), corpo);
+  // V1.9: memória + conferência por trás ("Conferir de novo" sempre pergunta ao servidor)
+  let seq = 0; estado.atualizarTela = () => carregar(true);
+  async function carregar(silencioso, forcar) {
+    const n = ++seq, vivo = () => n === seq && corpo.isConnected;
+    if (forcar) { trocar(corpo, h('p', { class: 'carregando' }, 'Conferindo…')); try { pintar(await GET('/api/conferencia', { forcar: true })); } catch (e) { trocar(corpo, h('div', { class: 'aviso erro' }, e.message)); } return; }
+    return lerTela(['/api/conferencia'], ([r]) => pintar(r), { vivo, carregando: silencioso ? null : () => trocar(corpo, h('p', { class: 'carregando' }, 'Conferindo…')) })
+      .catch(e => { if (vivo()) trocar(corpo, h('div', { class: 'aviso erro' }, e.message)); });
+  }
+  function pintar(r) {
+    const partes = [];
+    if (!r.grupos.length) partes.push(h('div', { class: 'aviso ok' }, ico('ok'), ' Tudo certo: nenhum lançamento repetido, sem categoria, com data estranha ou fatura esquecida.'));
+    else partes.push(h('div', { class: 'aviso info' }, ico('info'), ` ${r.total} ${r.total === 1 ? 'ponto para conferir' : 'pontos para conferir'}.`));
+    r.grupos.forEach(g => partes.push(h('div', { class: 'painel conf-grupo' },
       h('div', { class: 'titulo-painel' }, h('div', {}, h('h2', {}, g.titulo, ' ', h('span', { class: 'chip' }, String(g.total))), h('p', { class: 'sub' }, g.explica))),
       h('div', { class: 'conf-itens' }, g.itens.map(x => h('div', { class: 'conf-item' },
         h('button', { type: 'button', class: 'conf-abrir', onclick: () => { if (x.query && x.query.mes) estado.mes = x.query.mes; ir(x.rota, x.query); } }, h('b', {}, x.titulo), h('span', { class: 'dica' }, x.texto)),
         x.ignoravel ? h('button', { type: 'button', class: 'btn sec mini', title: 'Esconder este item', onclick: async ev => {
           try { await POST('/api/conferencia/ok', { chave: x.chave }); ev.target.closest('.conf-item').remove(); toast('Marcado como “não é erro”.'); } catch (e) { toast(e.message, true); } } }, 'Não é erro') : null))),
       g.total > g.itens.length ? h('p', { class: 'dica' }, `Mostrando ${g.itens.length} de ${g.total}.`) : null)));
-    if (r.ignorados) corpo.append(h('p', { class: 'dica', style: { textAlign: 'center' } }, `${r.ignorados} ${r.ignorados === 1 ? 'item marcado' : 'itens marcados'} como “não é erro”. `,
-      h('a', { href: '#', onclick: async e => { e.preventDefault(); try { await POST('/api/conferencia/ok', { limpar: true }); toast('Voltaram a aparecer.'); carregar(); } catch (er) { toast(er.message, true); } } }, 'Mostrar de novo')));
+    if (r.ignorados) partes.push(h('p', { class: 'dica', style: { textAlign: 'center' } }, `${r.ignorados} ${r.ignorados === 1 ? 'item marcado' : 'itens marcados'} como “não é erro”. `,
+      h('a', { href: '#', onclick: async e => { e.preventDefault(); try { await POST('/api/conferencia/ok', { limpar: true }); toast('Voltaram a aparecer.'); carregar(true); } catch (er) { toast(er.message, true); } } }, 'Mostrar de novo')));
+    trocar(corpo, partes);
   }
   await carregar();
 }
@@ -2676,8 +3206,8 @@ return { render };
 
 const __m_pages_vencimentos = (() => {
 const { h, limpar, brl, fmtData, rotuloMes, primeiroNome, ico } = __m_util;
-const { GET, PUT } = __m_api;
-const { cabPagina, seletorMes, toast, tabela } = __m_ui;
+const { GET, PUT, lerTela, estado } = __m_api;
+const { cabPagina, seletorMes, toast, tabela, trocar } = __m_ui;
 const SEMANA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 const ROT = { pago: 'pago', atrasado: 'atrasado', hoje: 'vence hoje', a_vencer: 'a vencer', recebido: 'recebido', a_receber: 'a receber' };
 async function render(alvo, { perfil, query, ir }) {
@@ -2690,10 +3220,15 @@ async function render(alvo, { perfil, query, ir }) {
       toast(x.pago ? 'Marcado como não pago.' : 'Marcado como pago.'); recarregar();
     } catch (e) { toast(e.message, true); }
   }
-  async function carregar(mes) {
-    limpar(corpo).append(h('p', { class: 'carregando' }, 'Carregando…'));
-    const r = await GET('/api/vencimentos?mes=' + mes); if (sel.valor() !== mes) return;
-    const recarregar = () => carregar(mes), saidas = r.itens.filter(x => !x.entrada || x.tipo === 'ACERTO');
+  // V1.9: memória + conferência por trás; marcar como pago atualiza no lugar
+  let seq = 0; estado.atualizarTela = () => carregar(sel.valor(), true);
+  function carregar(mes, silencioso) {
+    const n = ++seq, vivo = () => n === seq && corpo.isConnected;
+    return lerTela(['/api/vencimentos?mes=' + mes], ([r]) => pintar(r, mes), { vivo, vizinhos: true, carregando: silencioso ? null : () => trocar(corpo, h('p', { class: 'carregando' }, 'Carregando…')) })
+      .catch(e => { if (vivo()) trocar(corpo, h('div', { class: 'aviso erro' }, e.message)); });
+  }
+  function pintar(r, mes) {
+    const recarregar = () => carregar(mes, true), saidas = r.itens.filter(x => !x.entrada || x.tipo === 'ACERTO');
     const botao = x => (x.tipo === 'FATURA' || x.tipo === 'FIXO') ? h('button', { class: 'btn mini ' + (x.pago ? 'sec' : ''), type: 'button', onclick: ev => { ev.stopPropagation(); marcar(x, recarregar); } }, ico(x.pago ? 'x' : 'ok'), x.pago ? 'Desmarcar' : 'Paguei')
       : x.tipo === 'ACERTO' ? h('button', { class: 'btn sec mini', type: 'button', onclick: () => ir('acerto', { mes }) }, 'Ver acerto') : null;
     // calendário (no computador); no celular fica só a lista
@@ -2706,7 +3241,7 @@ async function render(alvo, { perfil, query, ir }) {
         its.slice(0, 3).map(x => h('div', { class: 'cal-item ' + (x.entrada ? 'entrada' : x.pago ? 'pago' : x.situacao), title: x.descricao + ' · ' + brl(x.valor) + ' · ' + ROT[x.situacao] }, (x.entrada ? '+' : '') + brl(x.valor).replace('R$ ', ''), h('span', {}, ' ' + x.descricao.replace(/^Fatura /, '')))),
         its.length > 3 ? h('div', { class: 'cal-mais' }, '+' + (its.length - 3)) : null));
     }
-    limpar(corpo).append(...[   // (filter: o append nativo escreveria "null")
+    trocar(corpo, ...[
       r.fechado ? h('div', { class: 'aviso info' }, ico('cadeado'), ` ${rotuloMes(mes)} foi fechado por ${primeiroNome(r.fechado.por_nome)}. Marcar como pago continua liberado.`) : null,
       h('div', { class: 'kpis' },
         h('div', { class: 'kpi ' + (r.totais.atrasado > 0 ? 'vermelho' : '') }, h('div', { class: 'r' }, 'A pagar'), h('div', { class: 'v' }, brl(r.totais.a_pagar)), h('div', { class: 'd' }, r.totais.n_atrasados ? r.totais.n_atrasados + ' atrasado(s): ' + brl(r.totais.atrasado) : 'nada atrasado')),
@@ -2728,14 +3263,18 @@ return { render };
 
 const __m_pages_categorias = (() => {
 const { h, limpar, ico } = __m_util;
-const { GET, POST, carregarDominios } = __m_api;
-const { cabPagina, tabela, modal, toast, campo, confirmar } = __m_ui;
+const { GET, POST, carregarDominios, lerTela, estado } = __m_api;
+const { cabPagina, tabela, modal, toast, campo, confirmar, trocar } = __m_ui;
 async function render(alvo) {
   const corpo = h('div', {});
   alvo.append(cabPagina('Categorias', 'Organize as categorias: corrija nomes e junte as repetidas (ex.: "Supermercado" e "Mercado"). Vale para todos os lançamentos, gastos fixos e limites.'), corpo);
-  async function carregar() {
-    limpar(corpo).append(h('p', { class: 'carregando' }, 'Carregando…'));
-    const r = await GET('/api/categorias');
+  let seq = 0; estado.atualizarTela = () => carregar(true);   // V1.9
+  function carregar(silencioso) {
+    const n = ++seq, vivo = () => n === seq && corpo.isConnected;
+    return lerTela(['/api/categorias'], ([r]) => pintar(r), { vivo, carregando: silencioso ? null : () => trocar(corpo, h('p', { class: 'carregando' }, 'Carregando…')) })
+      .catch(e => { if (vivo()) trocar(corpo, h('div', { class: 'aviso erro' }, e.message)); });
+  }
+  function pintar(r) {
     const renomear = (de, sugestao) => {
       const para = h('input', { type: 'text', maxlength: 40, value: sugestao || de, list: 'cats-ren' }), msg = h('div', { class: 'erro-txt', role: 'alert' });
       modal({ titulo: 'Renomear ou juntar "' + de + '"', corpo: h('div', {}, campo('Novo nome', h('div', {}, para, h('datalist', { id: 'cats-ren' }, r.itens.filter(x => x.nome !== de).map(x => h('option', { value: x.nome })))), { dica: 'Escolha o nome de outra categoria para juntar as duas.' }), msg),
@@ -2745,7 +3284,7 @@ async function render(alvo) {
           if (destino && !(await confirmar('Juntar categorias?', `Os lançamentos de "${de}" passam para "${destino.nome}". Se vocês tiverem limite nas duas, fica o de "${destino.nome}".`, 'Juntar'))) return;
           try { const x = await POST('/api/categorias/renomear', { de, para: destino ? destino.nome : para.value }); c(); toast(x.total + ' registro(s) atualizado(s).'); await carregarDominios(true); carregar(); } catch (e) { msg.textContent = e.message; } } }] });
     };
-    limpar(corpo).append(...[
+    trocar(corpo, ...[
       r.parecidas.length ? h('div', { class: 'painel' }, h('h2', {}, 'Parecem ser a mesma'), h('p', { class: 'sub' }, 'Nomes parecidos espalham os totais nos gráficos e nos limites. Junte se forem a mesma coisa.'),
         h('div', { class: 'linhas' }, r.parecidas.map(([a, b]) => [h('span', {}, `"${a}" e "${b}"`), h('span', {}, h('button', { class: 'btn sec mini', type: 'button', onclick: () => renomear(b, a) }, 'Juntar em "' + a + '"'), ' ', h('button', { class: 'btn sec mini', type: 'button', onclick: () => renomear(a, b) }, 'Juntar em "' + b + '"'))]))) : null,
       h('div', { class: 'painel' }, h('h2', {}, 'Todas as categorias'), r.sem_categoria ? h('p', { class: 'sub' }, r.sem_categoria + ' lançamento(s) sem categoria — a categoria sugerida aparece sozinha nos próximos lançamentos.') : null,
@@ -2763,7 +3302,7 @@ return { render };
 <script>/* main */
 const __m_main = (() => {
 const { h, ico, limpar, qs, iniciais, primeiroNome, modoDiscreto, definirDiscreto } = __m_util;
-const { GET, POST, estado, definirAoExpirar, carregarDominios, definirSessao, lerSessao, lerManter, definirManter, retomarSilencioso } = __m_api;
+const { GET, POST, estado, definirAoExpirar, carregarDominios, definirSessao, lerSessao, lerManter, definirManter, retomarSilencioso, novaTela, esquecerMemoria } = __m_api;
 const { toast, campo, confirmar } = __m_ui;
 const ROTAS = {
   resumo: { titulo: 'Início', icone: 'home', grupo: 'Visão geral', cor: '#0E4D5B', mod: () => __m_pages_resumo },
@@ -2786,6 +3325,8 @@ let shell = null, rotaAtual = null;
 
 function rotaDoHash() { const [caminho, q] = location.hash.replace(/^#\/?/, '').split('?'); return { nome: caminho || '', query: Object.fromEntries(new URLSearchParams(q || '')) }; }
 function ir(nome, query) { location.hash = '#/' + nome + (query && Object.keys(query).length ? '?' + qs(query) : ''); }
+/** V1.9: abre uma tela num mês (ex.: o "Ver" do aviso de onde a compra entrou). Mesma tela e mesmo endereço: só redesenha. */
+estado.irPara = (nome, { mes, query } = {}) => { if (mes) estado.mes = mes; const alvo = '#/' + nome + (query && Object.keys(query).length ? '?' + qs(query) : ''); if (location.hash === alvo) rotear(); else location.hash = alvo; };
 /** V1.4 (do SIG V6.3): quando o próprio app troca o endereço e já chama rotear(), o aviso de "endereço mudou" não monta a tela de novo
  *  (ao entrar, o Início era montado duas vezes e pedia tudo em dobro ao servidor). */
 let hashTratado = null;
@@ -2906,12 +3447,13 @@ function desenharShell() {
     h('div', { class: 'eu', title: p.email }, h('div', { class: 'avatar', style: { background: 'var(--pessoa-a)' } }, iniciais(p.nome)), h('div', {}, h('b', {}, p.nome), h('span', {}, p.email))));
   const trilha = h('div', { class: 'trilha' }), conteudo = h('div', { class: 'conteudo', id: 'conteudo' });
   const sino = montarSino();
-  const depoisDeLancar = () => { if (rotaAtual) rotear(); atualizarAvisos(true); };
+  // V1.9: lançou pelos botões do topo — a tela aberta só se atualiza (sem remontar nem voltar ao topo); a resposta da gravação já trouxe os dados novos
+  const depoisDeLancar = r => { if (estado.atualizarTela) estado.atualizarTela(r); else if (rotaAtual) rotear(); atualizarAvisos(true); };
   // V1.5: modo discreto — esconde os valores (ex.: ao abrir o app em público); a escolha fica neste aparelho
   const olho = h('button', { class: 'btn sec mini so-icone olho', type: 'button', 'data-sem-trava': '1', onclick: () => { definirDiscreto(!modoDiscreto()); pintarOlho(); toast(modoDiscreto() ? 'Valores escondidos neste aparelho.' : 'Valores à mostra.'); if (rotaAtual) rotear(); } });
   const pintarOlho = () => { limpar(olho).append(ico(modoDiscreto() ? 'olhoX' : 'olho')); olho.title = modoDiscreto() ? 'Mostrar os valores' : 'Esconder os valores (modo discreto)'; olho.setAttribute('aria-label', olho.title); olho.setAttribute('aria-pressed', String(modoDiscreto())); };
   pintarOlho(); definirDiscreto(modoDiscreto());
-  const sair = h('button', { class: 'btn sec mini sair', type: 'button', title: 'Sair', onclick: async () => { const t = lerManter(); definirManter(''); esquecerAparelho(); try { await POST('/api/auth/sair', { token: t }); } catch (_) {} definirSessao(''); estado.perfil = null; estado.dominios = null; location.hash = '#/login'; rotear(); } }, ico('sair'), h('span', { class: 'txt' }, 'Sair'));
+  const sair = h('button', { class: 'btn sec mini sair', type: 'button', title: 'Sair', onclick: async () => { const t = lerManter(); definirManter(''); esquecerAparelho(); try { await POST('/api/auth/sair', { token: t }); } catch (_) {} esquecerMemoria(); definirSessao(''); estado.perfil = null; estado.dominios = null; location.hash = '#/login'; rotear(); } }, ico('sair'), h('span', { class: 'txt' }, 'Sair'));
   const main = h('div', { class: 'principal' }, h('div', { class: 'topo' }, h('button', { class: 'btn sec mini menu-btn', type: 'button', 'aria-label': 'Abrir menu', onclick: () => abrirMenu() }, ico('menu')), trilha,
       h('button', { class: 'btn sec mini so-icone', type: 'button', title: 'Buscar lançamentos', 'aria-label': 'Buscar lançamentos', onclick: () => ir('busca') }, ico('lupa')),
       olho, sino.el,
@@ -3089,7 +3631,7 @@ async function rotearInterno() {
   shell.abas.querySelectorAll('.aba').forEach(a => a.classList.toggle('ativo', a.dataset.rota === nome || (a.dataset.rota === '__mais' && !['resumo', 'acerto', 'faturas', 'gastos'].includes(nome))));
   if (shell.aoTrocarTela) shell.aoTrocarTela(nome);
   limpar(shell.trilha).append(h('span', { class: 'trilha-app' }, r.grupo + ' › '), h('b', {}, r.titulo)); document.title = r.titulo + ' · Gestão Financeira';
-  limpar(shell.conteudo); const navT = iniciarTC(nome);
+  limpar(shell.conteudo); novaTela(); const navT = iniciarTC(nome);
   try {
     const dom = await carregarDominios(); if (rotaAtual !== nome) return;
     await r.mod().render(limpar(shell.conteudo), { query, perfil: estado.perfil, dom, ir });

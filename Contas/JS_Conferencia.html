@@ -1,27 +1,34 @@
 <script>/* pages/conferencia — V1.2 (do SIG: "Qualidade dos dados") */
 const __m_pages_conferencia = (() => {
 const { h, limpar, ico } = __m_util;
-const { GET, POST, estado } = __m_api;
-const { cabPagina, toast } = __m_ui;
+const { GET, POST, estado, lerTela } = __m_api;
+const { cabPagina, toast, trocar } = __m_ui;
 async function render(alvo, { ir }) {
   const corpo = h('div', {});
   alvo.append(cabPagina('Conferência dos dados', 'O que costuma ser erro de digitação ou esquecimento nos seus lançamentos. Nada muda sozinho: toque no item para abrir a tela onde se corrige.',
-    h('button', { class: 'btn sec', type: 'button', onclick: () => carregar() }, ico('repetir'), 'Conferir de novo')), corpo);
-  async function carregar() {
-    limpar(corpo).append(h('p', { class: 'carregando' }, 'Conferindo…'));
-    const r = await GET('/api/conferencia');
-    limpar(corpo);
-    if (!r.grupos.length) corpo.append(h('div', { class: 'aviso ok' }, ico('ok'), ' Tudo certo: nenhum lançamento repetido, sem categoria, com data estranha ou fatura esquecida.'));
-    else corpo.append(h('div', { class: 'aviso info' }, ico('info'), ` ${r.total} ${r.total === 1 ? 'ponto para conferir' : 'pontos para conferir'}.`));
-    r.grupos.forEach(g => corpo.append(h('div', { class: 'painel conf-grupo' },
+    h('button', { class: 'btn sec', type: 'button', onclick: () => carregar(false, true) }, ico('repetir'), 'Conferir de novo')), corpo);
+  // V1.9: memória + conferência por trás ("Conferir de novo" sempre pergunta ao servidor)
+  let seq = 0; estado.atualizarTela = () => carregar(true);
+  async function carregar(silencioso, forcar) {
+    const n = ++seq, vivo = () => n === seq && corpo.isConnected;
+    if (forcar) { trocar(corpo, h('p', { class: 'carregando' }, 'Conferindo…')); try { pintar(await GET('/api/conferencia', { forcar: true })); } catch (e) { trocar(corpo, h('div', { class: 'aviso erro' }, e.message)); } return; }
+    return lerTela(['/api/conferencia'], ([r]) => pintar(r), { vivo, carregando: silencioso ? null : () => trocar(corpo, h('p', { class: 'carregando' }, 'Conferindo…')) })
+      .catch(e => { if (vivo()) trocar(corpo, h('div', { class: 'aviso erro' }, e.message)); });
+  }
+  function pintar(r) {
+    const partes = [];
+    if (!r.grupos.length) partes.push(h('div', { class: 'aviso ok' }, ico('ok'), ' Tudo certo: nenhum lançamento repetido, sem categoria, com data estranha ou fatura esquecida.'));
+    else partes.push(h('div', { class: 'aviso info' }, ico('info'), ` ${r.total} ${r.total === 1 ? 'ponto para conferir' : 'pontos para conferir'}.`));
+    r.grupos.forEach(g => partes.push(h('div', { class: 'painel conf-grupo' },
       h('div', { class: 'titulo-painel' }, h('div', {}, h('h2', {}, g.titulo, ' ', h('span', { class: 'chip' }, String(g.total))), h('p', { class: 'sub' }, g.explica))),
       h('div', { class: 'conf-itens' }, g.itens.map(x => h('div', { class: 'conf-item' },
         h('button', { type: 'button', class: 'conf-abrir', onclick: () => { if (x.query && x.query.mes) estado.mes = x.query.mes; ir(x.rota, x.query); } }, h('b', {}, x.titulo), h('span', { class: 'dica' }, x.texto)),
         x.ignoravel ? h('button', { type: 'button', class: 'btn sec mini', title: 'Esconder este item', onclick: async ev => {
           try { await POST('/api/conferencia/ok', { chave: x.chave }); ev.target.closest('.conf-item').remove(); toast('Marcado como “não é erro”.'); } catch (e) { toast(e.message, true); } } }, 'Não é erro') : null))),
       g.total > g.itens.length ? h('p', { class: 'dica' }, `Mostrando ${g.itens.length} de ${g.total}.`) : null)));
-    if (r.ignorados) corpo.append(h('p', { class: 'dica', style: { textAlign: 'center' } }, `${r.ignorados} ${r.ignorados === 1 ? 'item marcado' : 'itens marcados'} como “não é erro”. `,
-      h('a', { href: '#', onclick: async e => { e.preventDefault(); try { await POST('/api/conferencia/ok', { limpar: true }); toast('Voltaram a aparecer.'); carregar(); } catch (er) { toast(er.message, true); } } }, 'Mostrar de novo')));
+    if (r.ignorados) partes.push(h('p', { class: 'dica', style: { textAlign: 'center' } }, `${r.ignorados} ${r.ignorados === 1 ? 'item marcado' : 'itens marcados'} como “não é erro”. `,
+      h('a', { href: '#', onclick: async e => { e.preventDefault(); try { await POST('/api/conferencia/ok', { limpar: true }); toast('Voltaram a aparecer.'); carregar(true); } catch (er) { toast(er.message, true); } } }, 'Mostrar de novo')));
+    trocar(corpo, partes);
   }
   await carregar();
 }

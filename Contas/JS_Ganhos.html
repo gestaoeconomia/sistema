@@ -1,8 +1,8 @@
 <script>/* pages/ganhos */
 const __m_pages_ganhos = (() => {
 const { h, limpar, brl, hoje, lerValor, valorEdicao, primeiroNome, rotuloMes, rotuloMesCurto, somarMeses, ico } = __m_util;
-const { GET, POST, PUT, DEL, estado } = __m_api;
-const { cabPagina, seletorMes, tabela, modal, confirmar, toast, campo, select, segmentos, aposExcluir } = __m_ui;
+const { GET, POST, PUT, DEL, estado, lerTela } = __m_api;
+const { cabPagina, seletorMes, tabela, modal, confirmar, toast, campo, select, segmentos, aposExcluir, trocar } = __m_ui;
 
 function formGanho(perfil, g, aoSalvar, mesVisto) {
   const novo = !g || !g.id, mesAtual = hoje().slice(0, 7); g = g || { tipo: 'FIXA', dia: 5, inicio: mesVisto || mesAtual };
@@ -36,14 +36,19 @@ function encerrar(g, aoSalvar) {
 }
 
 async function render(alvo, { perfil }) {
-  let mesAtual = null; const resumo = h('div', {}), lista = h('div', {});
-  const sel = seletorMes(m => carregar(m)), recarregar = () => carregar(sel.valor());
+  let mesAtual = null, seq = 0; const resumo = h('div', {}), lista = h('div', {});
+  const sel = seletorMes(m => carregar(m)), recarregar = () => carregar(sel.valor(), true);
+  estado.atualizarTela = recarregar;   // V1.9
   alvo.append(cabPagina('Ganhos', 'O que entra para cada um. É a base do "disponível para gastar" do Início e do quanto dá para guardar nas metas.',
-    h('div', { class: 'acoes-linha' }, sel.el, h('button', { class: 'btn', type: 'button', onclick: () => formGanho(perfil, null, recarregar, sel.valor()) }, ico('mais'), 'Novo ganho'))), resumo, lista);
-  async function carregar(mes) {
-    mesAtual = mes; limpar(lista).append(h('p', { class: 'carregando' }, 'Carregando…'));
-    const r = await GET('/api/rendas?mes=' + mes); if (mesAtual !== mes) return;
-    limpar(resumo).append(h('div', { class: 'kpis' }, h('div', { class: 'kpi verde' }, h('div', { class: 'r' }, 'Ganhos do casal em ' + r.rotulo), h('div', { class: 'v' }, brl(r.total))),
+    h('div', { class: 'acoes-linha' }, sel.el, h('button', { class: 'btn', type: 'button', onclick: () => formGanho(perfil, null, recarregar, sel.valor()) }, ico('mais'), 'Novo', h('span', { class: 'txt-longo' }, ' ganho')))), resumo, lista);
+  // V1.9: sem recarregar — memória + conferência por trás
+  function carregar(mes, silencioso) {
+    mesAtual = mes; const n = ++seq, vivo = () => n === seq && lista.isConnected;
+    return lerTela(['/api/rendas?mes=' + mes], ([r]) => pintar(r, mes), { vivo, vizinhos: true, carregando: silencioso ? null : () => { trocar(resumo); trocar(lista, h('p', { class: 'carregando' }, 'Carregando…')); } })
+      .catch(e => { if (vivo()) trocar(lista, h('div', { class: 'aviso erro' }, e.message)); });
+  }
+  function pintar(r, mes) {
+    trocar(resumo, h('div', { class: 'kpis' }, h('div', { class: 'kpi verde' }, h('div', { class: 'r' }, 'Ganhos do casal em ' + r.rotulo), h('div', { class: 'v' }, brl(r.total))),
       r.pessoas.slice().sort((a, b) => (a.email === perfil.email ? -1 : 0) - (b.email === perfil.email ? -1 : 0)).map((p, i) => h('div', { class: 'kpi' + (i === 1 ? ' b' : '') }, h('div', { class: 'r' }, p.email === perfil.email ? 'Seus ganhos' : 'Ganhos de ' + primeiroNome(p.nome)), h('div', { class: 'v' }, brl(p.total))))));
     const ativos = r.itens.filter(x => x.situacao !== 'encerrado'), antigos = r.itens.filter(x => x.situacao === 'encerrado');
     const cols = [{ titulo: 'Ganho', f: x => h('div', {}, x.descricao, x.obs ? h('div', { class: 'sec-txt' }, x.obs) : null) },
@@ -55,7 +60,7 @@ async function render(alvo, { perfil }) {
       { titulo: '', f: x => x.pessoa === perfil.email ? h('div', { class: 'acoes-linha' }, h('button', { class: 'btn sec mini', type: 'button', title: 'Editar', onclick: () => formGanho(perfil, x, recarregar, mes) }, ico('editar')),
         x.tipo === 'FIXA' && x.situacao !== 'encerrado' ? h('button', { class: 'btn sec mini', type: 'button', onclick: () => encerrar(x, recarregar) }, 'Encerrar') : null,
         h('button', { class: 'btn perigo mini', type: 'button', title: 'Excluir', onclick: async () => { if (!(await confirmar('Excluir ganho?', `Excluir "${x.descricao}" de todos os meses? Para parar daqui pra frente, use "Encerrar".`, 'Excluir', true))) return; try { const rx = await DEL('/api/rendas/' + x.id); aposExcluir(rx, 'Ganho excluído.', recarregar); recarregar(); } catch (e) { toast(e.message, true); } } }, ico('lixeira'))) : '' }];
-    limpar(lista).append(h('div', { class: 'painel' }, h('h2', {}, 'Ganhos cadastrados'), h('p', { class: 'sub' }, 'Salário e outros ganhos que se repetem: "Todo mês". Extras: "Só um mês".'),
+    trocar(lista, h('div', { class: 'painel' }, h('h2', {}, 'Ganhos cadastrados'), h('p', { class: 'sub' }, 'Salário e outros ganhos que se repetem: "Todo mês". Extras: "Só um mês".'),
       tabela(cols, ativos, { vazio: 'Nenhum ganho cadastrado. Comece pelo salário de cada um.' }),
       antigos.length ? h('details', { style: { marginTop: '12px' } }, h('summary', { style: { cursor: 'pointer', fontWeight: 600 } }, `Encerrados e valores anteriores (${antigos.length})`), h('div', { style: { marginTop: '8px' } }, tabela(cols, antigos))) : null));
   }

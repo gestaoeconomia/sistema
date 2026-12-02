@@ -224,6 +224,8 @@ rota_('POST', '/api/compras/excluir', {}, function (c) {
 });
 
 // ---------- pix / débito ----------
+/** V1.9: o gasto salvo diz em que acerto entrou (o pix dos dias 1–5 pode contar no mês anterior). */
+function comMesAcerto_(g) { var o = limpo_(g), m = R.mesDoGasto(g); o.mes_acerto = m; o.mes_acerto_rotulo = U.rotuloMes(m); return o; }
 rota_('GET', '/api/gastos', {}, function (c) {
   var mes = mesQuery_(c.query), pessoa = c.query.pessoa || '', tot = {}, ve = c.perfil.email;
   var itens = D.todos('gastos').filter(function (g) { return R.mesDoGasto(g) === mes && R.visivel(g.pago_por, g.divisao, ve); }).concat(R.gastosFixosDoMes(mes, ve)).map(function (g) {
@@ -237,7 +239,7 @@ rota_('GET', '/api/gastos', {}, function (c) {
 });
 rota_('POST', '/api/gastos', {}, function (c) {
   var v = R.validarGasto(c.body); v.criado_em = D.agoraISO(); FECH.exigirAbertos([R.mesDoGasto(v)], 'Este gasto'); v.id = D.proximoId('GAS', 6); v.pago_por = c.perfil.email; v.criado_por = c.perfil.email;
-  D.inserir('gastos', v); NT.gasto(c.perfil, 'novo', v, null); D.auditar(c.perfil.email, 'Lançou gasto pix/débito', 'gastos', v.id, { descricao: v.descricao, valor: v.valor, divisao: v.divisao }); return limpo_(v);
+  D.inserir('gastos', v); NT.gasto(c.perfil, 'novo', v, null); D.auditar(c.perfil.email, 'Lançou gasto pix/débito', 'gastos', v.id, { descricao: v.descricao, valor: v.valor, divisao: v.divisao }); return comMesAcerto_(v);
 });
 rota_('PUT', '/api/gastos/(GAS-\\d+)', {}, function (c, id) {
   var at = D.porId('gastos', id); if (!at) throw erro_(404, 'Gasto não encontrado.'); exigirDono_(at.pago_por, c.perfil, 'Só quem pagou altera este gasto.');
@@ -245,7 +247,7 @@ rota_('PUT', '/api/gastos/(GAS-\\d+)', {}, function (c, id) {
   if (mudouValores_(antes, novo, CAMPOS_GASTO_)) FECH.exigirAbertos([R.mesDoGasto(antes), R.mesDoGasto(novo)], 'Esta alteração');
   novo.atualizado_por = c.perfil.email; novo.atualizado_em = D.agoraISO(); D.atualizar('gastos', novo);
   if (['descricao', 'valor', 'data', 'divisao', 'forma'].some(function (k) { return String(antes[k]) !== String(novo[k]); })) NT.gasto(c.perfil, 'alterou', novo, antes);
-  D.auditar(c.perfil.email, 'Alterou gasto pix/débito', 'gastos', id, v); return limpo_(novo);
+  D.auditar(c.perfil.email, 'Alterou gasto pix/débito', 'gastos', id, v); return comMesAcerto_(novo);
 });
 rota_('DELETE', '/api/gastos/(GAS-\\d+)', {}, function (c, id) {
   var at = D.porId('gastos', id); if (!at) throw erro_(404, 'Gasto não encontrado.'); exigirDono_(at.pago_por, c.perfil, 'Só quem pagou exclui este gasto.');

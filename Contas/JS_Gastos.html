@@ -1,32 +1,55 @@
 <script>/* pages/gastos */
 const __m_pages_gastos = (() => {
-const { h, limpar, brl, fmtDataCurta, hoje, lerValor, valorEdicao, primeiroNome, iniciais, ico } = __m_util;
-const { GET, POST, PUT, DEL, carregarDominios } = __m_api;
-const { cabPagina, seletorMes, tabela, modal, confirmar, toast, campo, select, segmentos, chipDivisao, chipForma, opcoesDivisao, campoCategoria, aposExcluir, ligarSugestao, barraFiltro } = __m_ui;
+const { h, limpar, brl, fmtData, fmtDataCurta, hoje, lerValor, valorEdicao, primeiroNome, iniciais, ico } = __m_util;
+const { GET, POST, PUT, DEL, carregarDominios, estado, lerTela } = __m_api;
+const { cabPagina, seletorMes, tabela, modal, confirmar, toast, campo, select, segmentos, chipDivisao, chipForma, opcoesDivisao, campoCategoria, aposExcluir, ligarSugestao, barraFiltro,
+  trocar, rotuloDia, campoData, ligarAutocompletar, lembrarDescricao, avisoSalvo, FORMAS } = __m_ui;
 
 async function formGasto(perfil, gasto, aoSalvar) {
   const dom = await carregarDominios(), modelo = !!(gasto && gasto._modelo), novo = !gasto || modelo; gasto = gasto || { data: hoje(), forma: 'PIX', divisao: 'DIVIDIDO' };   // V1.5: _modelo = "lançar de novo" (novo gasto já preenchido)
   const data = h('input', { type: 'date', value: gasto.data }), desc = h('input', { type: 'text', value: gasto.descricao || '', maxlength: 120, placeholder: 'ex.: Feira, Farmácia, Conta de luz…' });
-  const valor = h('input', { type: 'text', inputmode: 'decimal', value: gasto.valor != null && gasto.valor !== '' ? valorEdicao(gasto.valor) : '', placeholder: '0,00' });
+  const valor = h('input', { type: 'text', inputmode: 'decimal', value: gasto.valor != null && gasto.valor !== '' ? valorEdicao(gasto.valor) : '', placeholder: '0,00', title: 'Dá para fazer conta: 45,90+12' });
   const forma = segmentos([{ value: 'PIX', label: 'Pix' }, { value: 'DEBITO', label: 'Débito' }, { value: 'DINHEIRO', label: 'Dinheiro' }], gasto.forma);
   const info = h('div', { class: 'dica' }), divisao = segmentos(opcoesDivisao(perfil), gasto.divisao, () => atualizar());
   const cat = campoCategoria(dom, gasto.categoria), obs = h('input', { type: 'text', value: gasto.obs || '', maxlength: 300 }), msg = h('div', { class: 'erro-txt', role: 'alert' });
+  const feitos = h('div', { class: 'feitos', 'aria-live': 'polite' });   // V1.9: o que já foi lançado nesta janela ("Salvar e lançar outro")
   const outro = perfil.parceiro ? perfil.parceiro.apelido : 'a outra pessoa';
   ligarSugestao(desc, cat, dom);
+  // V1.9: completar pela descrição — escolher uma sugestão preenche categoria, divisão, forma e (se costuma se repetir) o valor
+  const caixaDesc = ligarAutocompletar(desc, 'P', x => {
+    const ci = cat.querySelector('input'); if (x.cat) { ci.value = x.cat; ci.dispatchEvent(new Event('input', { bubbles: true })); }
+    if (x.div && (x.div !== 'OUTRO' || perfil.parceiro)) divisao.definir(x.div); if (x.t === 'P' && x.forma) forma.definir(x.forma);
+    if (x.v && !(lerValor(valor.value) > 0)) valor.value = valorEdicao(x.v);
+    atualizar(); setTimeout(() => { valor.focus(); try { valor.select(); } catch (_) {} }, 0);
+  });
   function atualizar() {
     const v = lerValor(valor.value), d = divisao.valor();
     info.textContent = isNaN(v) || !v ? '' : d === 'DIVIDIDO' ? `${outro} vai te dever ${brl(Math.round(v * 50) / 100)} (metade).` : d === 'OUTRO' ? `${outro} vai te dever ${brl(v)} (o valor inteiro).` : 'Não entra no acerto: é só seu.';
   }
   valor.addEventListener('input', atualizar); atualizar();
-  modal({ titulo: modelo ? 'Lançar de novo' : novo ? 'Novo gasto no pix / débito' : 'Editar gasto', corpo: h('div', {},
+  const salvar = async (fechar, eOutro) => {
+    msg.textContent = ''; const v = lerValor(valor.value); if (isNaN(v) || v <= 0) { msg.textContent = 'Informe o valor.'; valor.focus(); return; }
+    const corpo = { data: data.value, descricao: desc.value, valor: v, forma: forma.valor(), divisao: divisao.valor(), categoria: cat.querySelector('input').value, obs: obs.value };
+    let r; try { r = novo ? await POST('/api/gastos', corpo) : await PUT('/api/gastos/' + gasto.id, corpo); } catch (e) { msg.textContent = e.message; return; }
+    lembrarDescricao({ d: corpo.descricao.trim(), t: 'P', cat: corpo.categoria, div: corpo.divisao, forma: corpo.forma, valor: v, data: corpo.data });
+    if (corpo.categoria && !dom.categorias.includes(corpo.categoria)) dom.categorias.push(corpo.categoria);
+    const mesA = r.mes_acerto || String(r.data).slice(0, 7), extra = mesA !== String(r.data).slice(0, 7) ? ` Conta no acerto de ${String(r.mes_acerto_rotulo || '').toLowerCase()}.` : '';
+    const texto = (novo ? `"${r.descricao}" lançado — ${brl(r.valor)}.` : 'Gasto atualizado.') + extra;
+    if (eOutro) {   // fica na janela: mantém data, forma e divisão; limpa o resto e volta para a descrição
+      desc.value = ''; valor.value = ''; obs.value = ''; cat.querySelector('input').value = ''; cat.querySelector('input').dispatchEvent(new Event('input', { bubbles: true })); atualizar();
+      feitos.prepend(h('div', { class: 'feito' }, ico('ok'), ` ${r.descricao} · ${brl(r.valor)}` + (extra ? ' ·' + extra : ''))); jan.marcarLimpo(); desc.focus();
+    } else fechar();
+    avisoSalvo(texto, { id: r.id, ver: () => estado.irPara('gastos', { mes: mesA }) }, aoSalvar && aoSalvar(r));
+  };
+  const jan = modal({ titulo: modelo ? 'Lançar de novo' : novo ? 'Novo gasto no pix / débito' : 'Editar gasto', corpo: h('div', {},
     h('div', { class: 'aviso info', style: { marginTop: '12px' } }, ico('usuario'), ' Pago por ', h('b', {}, novo ? 'você (' + perfil.nome + ')' : gasto.pago_por_nome), ' — quem lança é quem pagou.'),
-    h('div', { class: 'form-grade' }, campo('Descrição', desc, { obrig: true, classe: 'cheia' }), campo('Valor (R$)', valor, { obrig: true }), campo('Data', data, { obrig: true }),
+    feitos,
+    h('div', { class: 'form-grade' }, campo('Descrição', caixaDesc, { obrig: true, classe: 'cheia' }), campo('Valor (R$)', valor, { obrig: true }), campo('Data', campoData(data), { obrig: true }),
       campo('Forma de pagamento', forma.el, { obrig: true }), campo('Categoria', cat)),
     campo('Como dividir', divisao.el, { obrig: true }), info, campo('Observação', obs), msg),
-    botoes: [{ texto: 'Cancelar', classe: 'sec', onclick: c => c() }, { texto: 'Salvar', onclick: async c => {
-      msg.textContent = ''; const v = lerValor(valor.value); if (isNaN(v) || v <= 0) { msg.textContent = 'Informe o valor.'; return; }
-      const corpo = { data: data.value, descricao: desc.value, valor: v, forma: forma.valor(), divisao: divisao.valor(), categoria: cat.querySelector('input').value, obs: obs.value };
-      try { const r = novo ? await POST('/api/gastos', corpo) : await PUT('/api/gastos/' + gasto.id, corpo); c(); toast(novo ? 'Gasto lançado.' : 'Gasto atualizado.'); carregarDominios(true); aoSalvar && aoSalvar(r); } catch (e) { msg.textContent = e.message; } } }] });
+    botoes: [{ texto: 'Cancelar', classe: 'sec', onclick: c => c() },
+      novo ? { texto: 'Salvar e lançar outro', classe: 'sec', atalho: true, titulo: 'Salva e deixa a janela aberta para o próximo (Ctrl+Enter)', onclick: c => salvar(c, true) } : null,
+      { texto: 'Salvar', titulo: 'Enter', onclick: c => salvar(c, false) }].filter(Boolean) });
 }
 
 /** Lê o arquivo como texto: UTF-8 se for válido, senão Windows-1252 (comum em OFX de banco). */
@@ -85,7 +108,7 @@ async function formExtrato(perfil, aoSalvar) {
     } catch (e) { limpar(status); msg.textContent = e.message; }
   });
   const btnLancar = h('button', { class: 'btn', type: 'button' }, 'Lançar');
-  const mm = modal({ titulo: 'Importar extrato do banco', larga: true, corpo: h('div', {},
+  const mm = modal({ titulo: 'Importar extrato do banco', larga: true, enterSalva: false, corpo: h('div', {},
     h('div', { class: 'aviso info', style: { marginTop: '12px' } }, ico('info'), ' No app ou site do banco, exporte o extrato da conta em ', h('b', {}, 'OFX'), ' (Money/Quicken) ou ', h('b', {}, 'CSV'), '. Só as saídas entram, como gastos pagos por ', h('b', {}, 'você'), '. ',
       'Pagamento da fatura do cartão e aplicações vêm desmarcados, porque as compras do cartão já estão na fatura.'),
     campo('Arquivo do extrato (.ofx ou .csv)', arquivo), status, tabelaEl, resumo, msg),
@@ -102,37 +125,70 @@ async function formExtrato(perfil, aoSalvar) {
   });
 }
 
+/** V1.9: detalhes de um gasto (no celular, tocar na linha abre isto, com as ações). */
+function verGasto(g, perfil, aoMudar, mes) {
+  if (g.recorrente) { if (g.pago_por === perfil.email) __m_pages_fixos.abrirRecorrente(g.id, perfil, aoMudar, mes); return; }
+  const meu = g.pago_por === perfil.email;
+  const corpo = h('div', { class: 'linhas', style: { marginTop: '10px' } },
+    h('span', {}, 'Data'), h('span', {}, fmtData(g.data)), h('span', {}, 'Valor'), h('span', {}, h('b', {}, brl(g.valor))),
+    h('span', {}, 'Forma'), h('span', {}, chipForma(g.forma)), h('span', {}, 'Pago por'), h('span', {}, meu ? 'Você' : g.pago_por_nome),
+    h('span', {}, 'Divisão'), h('span', {}, chipDivisao(g.divisao, g.divisao_rotulo)), g.parte_outro ? [h('span', {}, meu ? 'A receber' : 'Você deve'), h('span', {}, brl(g.parte_outro))] : null,
+    g.categoria ? [h('span', {}, 'Categoria'), h('span', {}, g.categoria)] : null, g.obs ? [h('span', {}, 'Observação'), h('span', {}, g.obs)] : null,
+    g.mes_acerto_outro ? [h('span', {}, 'Acerto'), h('span', {}, 'conta em ' + g.mes_acerto_outro.toLowerCase())] : null);
+  const botoes = [{ texto: 'Fechar', classe: 'sec', onclick: c => c() }];
+  if (meu) botoes.unshift({ texto: 'Excluir', classe: 'perigo', onclick: async c => { if (!(await confirmar('Excluir gasto?', `Excluir "${g.descricao}" (${brl(g.valor)})?`, 'Excluir', true))) return; try { const rx = await DEL('/api/gastos/' + g.id); c(); aposExcluir(rx, 'Gasto excluído.', aoMudar); aoMudar && aoMudar(); } catch (e) { toast(e.message, true); } } },
+    { texto: 'Lançar de novo', classe: 'sec', onclick: c => { c(); formGasto(perfil, { _modelo: true, data: hoje(), descricao: g.descricao, valor: g.valor, forma: g.forma, divisao: g.divisao, categoria: g.categoria, obs: g.obs }, aoMudar); } },
+    { texto: 'Editar', onclick: c => { c(); formGasto(perfil, g, aoMudar); } });
+  modal({ titulo: g.descricao, corpo, botoes });
+}
+
 async function render(alvo, { perfil, dom }) {
-  let pessoa = '', mesAtual = null;
+  let pessoa = '', mesAtual = null, seq = 0; const guardaFiltro = {};   // V1.9: o filtro continua quando a lista se atualiza
   const resumo = h('div', {}), lista = h('div', {});
-  const sel = seletorMes(m => carregar(m)), recarregar = () => carregar(sel.valor());
-  const filtro = segmentos([{ value: '', label: 'Todos' }].concat(dom.usuarios.map(u => ({ value: u.email, label: u.email === perfil.email ? 'Meus' : 'De ' + u.apelido }))), '', v => { pessoa = v; recarregar(); });
+  const sel = seletorMes(m => carregar(m)), recarregar = () => carregar(sel.valor(), true);
+  estado.atualizarTela = recarregar;   // V1.9: lançou pelo topo → só esta lista se atualiza
+  const filtro = segmentos([{ value: '', label: 'Todos' }].concat(dom.usuarios.map(u => ({ value: u.email, label: u.email === perfil.email ? 'Meus' : 'De ' + u.apelido }))), '', v => { pessoa = v; carregar(sel.valor()); });
   alvo.append(cabPagina('Pix e débito', 'Gastos pagos na hora (pix, débito ou dinheiro). Quem lança é quem pagou; os divididos entram no acerto do mês. Os feitos do dia 1 ao 5 contam no mês anterior enquanto ele não for fechado.',
-    h('div', { class: 'acoes-linha' }, sel.el, h('button', { class: 'btn', type: 'button', onclick: () => formGasto(perfil, null, recarregar) }, ico('mais'), 'Novo gasto'), h('button', { class: 'btn sec', type: 'button', onclick: () => __m_pages_fixos.formRecorrente(perfil, { tipo: 'PIX', forma: 'PIX', divisao: 'DIVIDIDO', dia: 5, inicio: sel.valor() }, recarregar, { mes: sel.valor(), novo: true }) }, ico('repetir'), 'Gasto fixo'),
+    h('div', { class: 'acoes-linha' }, sel.el, h('button', { class: 'btn', type: 'button', onclick: () => formGasto(perfil, null, recarregar) }, ico('mais'), 'Novo', h('span', { class: 'txt-longo' }, ' gasto')), h('button', { class: 'btn sec', type: 'button', onclick: () => __m_pages_fixos.formRecorrente(perfil, { tipo: 'PIX', forma: 'PIX', divisao: 'DIVIDIDO', dia: 5, inicio: sel.valor() }, recarregar, { mes: sel.valor(), novo: true }) }, ico('repetir'), 'Gasto fixo'),
       h('button', { class: 'btn sec', type: 'button', onclick: () => formExtrato(perfil, recarregar) }, ico('arquivo'), 'Importar extrato'))), resumo, lista);
 
-  async function carregar(mes) {
-    mesAtual = mes; limpar(lista).append(h('p', { class: 'carregando' }, 'Carregando…'));
-    const r = await GET('/api/gastos?' + new URLSearchParams({ mes, pessoa })); if (mesAtual !== mes) return;
-    limpar(resumo).append(h('div', { class: 'kpis' }, r.totais.slice().sort((a, b) => (b.email === perfil.email) - (a.email === perfil.email)).map((t, i) => h('div', { class: 'kpi' + (i === 1 ? ' b' : '') },
+  // V1.9: sem "recarregar" — o que já foi visto aparece na hora e se confere por trás; depois de lançar, a lista se atualiza no lugar
+  function carregar(mes, silencioso) {
+    mesAtual = mes; const n = ++seq, vivo = () => n === seq && lista.isConnected;
+    return lerTela(['/api/gastos?' + new URLSearchParams({ mes, pessoa })], ([r]) => pintar(r, mes), { vivo, vizinhos: true,
+      carregando: silencioso ? null : () => { trocar(resumo); trocar(lista, h('p', { class: 'carregando' }, 'Carregando…')); } })
+      .catch(e => { if (vivo()) trocar(lista, h('div', { class: 'aviso erro' }, e.message)); });
+  }
+  function pintar(r, mes) {
+    trocar(resumo, h('div', { class: 'kpis' }, r.totais.slice().sort((a, b) => (b.email === perfil.email) - (a.email === perfil.email)).map((t, i) => h('div', { class: 'kpi' + (i === 1 ? ' b' : '') },
       h('div', { class: 'r' }, t.email === perfil.email ? 'Você pagou' : primeiroNome(t.nome) + ' pagou (dividido com você)'), h('div', { class: 'v' }, brl(t.total == null ? t.compartilhado : t.total)),
       h('div', { class: 'd' }, t.total == null ? `você deve ${brl(t.receber)} desses gastos` : `${brl(t.compartilhado)} dividido · a receber ${brl(t.receber)}`)))));
     // V1.5: filtros (texto, categoria, divisão) com o total do que está filtrado
-    const fb = barraFiltro({ itens: r.itens, perfil, aoMudar: () => desenhar() }), caixa = h('div', {}), subt = h('p', { class: 'sub' });
-    limpar(lista).append(h('div', { class: 'painel' }, h('div', { class: 'titulo-painel' }, h('div', {}, h('h2', {}, 'Lançamentos de ' + r.rotulo), subt), filtro.el), r.itens.length > 3 ? fb.el : null, caixa));
+    const fb = barraFiltro({ itens: r.itens, perfil, aoMudar: () => desenhar(), guardar: guardaFiltro }), caixa = h('div', {}), subt = h('p', { class: 'sub' });
+    const parceiro = perfil.parceiro ? perfil.parceiro.apelido : 'o outro';
     function desenhar() {
       const its = fb.aplicar(r.itens), total = its.reduce((s, g) => s + Number(g.valor), 0), filt = fb.ativo();
       subt.textContent = filt ? `${its.length} de ${r.itens.length} gasto(s) · filtrado: ${brl(total)}` : r.itens.length + ' gasto(s)';
-      limpar(caixa).append(tabela([{ titulo: 'Data', f: g => fmtDataCurta(g.data) }, { titulo: 'Descrição', f: g => h('div', {}, g.descricao, g.recorrente ? h('span', { class: 'chip fixo', style: { marginLeft: '6px' } }, ico('repetir'), 'fixo') : null, g.mes_acerto_outro ? h('span', { class: 'chip virada', style: { marginLeft: '6px' }, title: 'Feito até o dia 5, antes de fechar ' + g.mes_acerto_outro + ': entra no acerto desse mês' }, ico('calendario'), 'conta em ' + g.mes_acerto_outro.split(' de ')[0]) : null, g.categoria || g.obs ? h('div', { class: 'sec-txt' }, [g.categoria, g.obs].filter(Boolean).join(' · ')) : null) },
+      const chips = g => [g.recorrente ? h('span', { class: 'chip fixo' }, ico('repetir'), 'fixo') : null,
+        g.mes_acerto_outro ? h('span', { class: 'chip virada', title: 'Feito até o dia 5, antes de fechar ' + g.mes_acerto_outro + ': entra no acerto desse mês' }, ico('calendario'), 'conta em ' + g.mes_acerto_outro.split(' de ')[0].toLowerCase()) : null];
+      trocar(caixa, tabela([{ titulo: 'Data', f: g => fmtDataCurta(g.data) }, { titulo: 'Descrição', f: g => h('div', {}, g.descricao, chips(g).map(c => c && (c.style.marginLeft = '6px', c)), g.categoria || g.obs ? h('div', { class: 'sec-txt' }, [g.categoria, g.obs].filter(Boolean).join(' · ')) : null) },
         { titulo: 'Forma', f: g => chipForma(g.forma) }, { titulo: 'Pago por', f: g => h('span', { title: g.pago_por_nome }, g.pago_por === perfil.email ? 'Você' : primeiroNome(g.pago_por_nome)) },
         { titulo: 'Divisão', f: g => chipDivisao(g.divisao, g.divisao_rotulo) }, { titulo: 'Valor', num: true, f: g => brl(g.valor) }, { titulo: 'Outro deve', num: true, f: g => g.parte_outro ? brl(g.parte_outro) : '—' },
-        { titulo: '', f: g => g.recorrente ? (g.pago_por === perfil.email ? h('div', { class: 'acoes-linha' }, h('button', { class: 'btn sec mini', type: 'button', title: 'Editar gasto fixo', onclick: () => __m_pages_fixos.abrirRecorrente(g.id, perfil, recarregar, mesAtual) }, ico('editar'))) : '')
+        { titulo: '', f: g => g.recorrente ? (g.pago_por === perfil.email ? h('div', { class: 'acoes-linha' }, h('button', { class: 'btn sec mini', type: 'button', title: 'Editar gasto fixo', onclick: () => __m_pages_fixos.abrirRecorrente(g.id, perfil, recarregar, mes) }, ico('editar'))) : '')
           : g.pago_por === perfil.email ? h('div', { class: 'acoes-linha' }, h('button', { class: 'btn sec mini', type: 'button', title: 'Editar', onclick: () => formGasto(perfil, g, recarregar) }, ico('editar')),
           h('button', { class: 'btn sec mini', type: 'button', title: 'Lançar de novo (copia este gasto com a data de hoje)', 'aria-label': 'Lançar de novo', onclick: () => formGasto(perfil, { _modelo: true, data: hoje(), descricao: g.descricao, valor: g.valor, forma: g.forma, divisao: g.divisao, categoria: g.categoria, obs: g.obs }, recarregar) }, ico('copiar')),
           h('button', { class: 'btn perigo mini', type: 'button', title: 'Excluir', onclick: async () => { if (!(await confirmar('Excluir gasto?', `Excluir "${g.descricao}" (${brl(g.valor)})?`, 'Excluir', true))) return; try { const rx = await DEL('/api/gastos/' + g.id); aposExcluir(rx, 'Gasto excluído.', recarregar); recarregar(); } catch (e) { toast(e.message, true); } } }, ico('lixeira'))) : '' }],
-        its, { vazio: filt ? 'Nenhum gasto com esse filtro.' : 'Nenhum gasto em pix/débito neste mês.', rodape: ['', filt ? 'Total filtrado' : 'Total', '', '', '', brl(total), '', ''] }));
+        its, { vazio: filt ? 'Nenhum gasto com esse filtro.' : 'Nenhum gasto em pix/débito neste mês.', rodape: ['', filt ? 'Total filtrado' : 'Total', '', '', '', brl(total), '', ''],
+          // V1.9: agrupado por dia, com o total do dia; no celular, a linha mostra descrição e valor em destaque e o resto embaixo
+          grupo: { de: g => g.data, titulo: d => rotuloDia(d), total: l => brl(l.reduce((s, g) => s + Number(g.valor), 0)) },
+          resumo: g => h('div', { class: 'lin' }, h('div', { class: 'lin-a' }, h('b', {}, g.descricao), h('span', { class: 'lin-v' }, brl(g.valor))),
+            h('div', { class: 'lin-b' }, h('span', {}, [g.categoria, FORMAS[g.forma] || g.forma, g.divisao_rotulo, g.pago_por === perfil.email ? 'você pagou' : primeiroNome(g.pago_por_nome) + ' pagou'].filter(Boolean).join(' · ')),
+              g.parte_outro ? h('span', { class: 'lin-deve' }, (g.pago_por === perfil.email ? parceiro + ' deve ' : 'você deve ') + brl(g.parte_outro)) : null),
+            chips(g).some(Boolean) ? h('div', { class: 'lin-c' }, chips(g)) : null),
+          aoClicar: g => verGasto(g, perfil, recarregar, mes) }));
     }
     desenhar();
+    trocar(lista, h('div', { class: 'painel' }, h('div', { class: 'titulo-painel' }, h('div', {}, h('h2', {}, 'Lançamentos de ' + r.rotulo), subt), filtro.el), r.itens.length > 3 ? fb.el : null, caixa));
   }
   await carregar(sel.valor());
 }

@@ -1,8 +1,27 @@
 <script>/* pages/resumo */
 const __m_pages_resumo = (() => {
 const { h, limpar, brl, fmtData, rotuloMesCurto, iniciais, primeiroNome, ico, lerValor, valorEdicao } = __m_util;
-const { GET, POST, PUT, DEL, estado } = __m_api;
-const { cabPagina, seletorMes, modal, toast, campo, aposExcluir, confirmar } = __m_ui;
+const { GET, POST, PUT, DEL, estado, lerTela } = __m_api;
+const { cabPagina, seletorMes, modal, toast, campo, aposExcluir, confirmar, trocar, rotuloDia } = __m_ui;
+
+/** V1.9: os últimos lançamentos (seus e os divididos do outro), para conferir rápido o que entrou — com editar e desfazer nos seus. */
+function ultimosLancamentos(u, perfil, recarregar) {
+  if (!u || !u.itens || !u.itens.length) return null;
+  const outro = perfil.parceiro ? perfil.parceiro.apelido : 'o outro';
+  const editar = async x => { try { if (x.tipo === 'PIX') __m_pages_gastos.formGasto(perfil, x, recarregar); else __m_pages_faturas.formCompra(perfil, await GET('/api/compras/' + x.id, { forcar: true }), recarregar); } catch (e) { toast(e.message, true); } };
+  const desfazer = async x => {
+    if (!(await confirmar('Desfazer lançamento?', `Apagar "${x.descricao}" (${brl(x.valor)})` + (/\dx$/.test(x.onde) ? ', com todas as parcelas' : '') + '? Logo depois dá para voltar atrás.', 'Apagar', true))) return;
+    try { const rx = await DEL((x.tipo === 'PIX' ? '/api/gastos/' : '/api/compras/') + x.id); aposExcluir(rx, `"${x.descricao}" apagado.`, recarregar); recarregar(); } catch (e) { toast(e.message, true); }
+  };
+  return h('div', { class: 'painel' }, h('div', { class: 'titulo-painel' }, h('div', {}, h('h2', {}, 'Últimos lançamentos'), h('p', { class: 'sub' }, `O que entrou por último — seu e o que ${outro} dividiu com você.`))),
+    h('div', { class: 'ultimos' }, u.itens.map(x => h('div', { class: 'ult', 'data-id': x.id },
+      h('div', { class: 'ult-ico' + (x.tipo === 'PIX' ? ' pix' : '') }, ico(x.tipo === 'PIX' ? 'pix' : 'cartao')),
+      h('div', { class: 'ult-txt' }, h('b', {}, x.descricao),
+        h('small', {}, [x.meu ? 'Você' : x.quem_nome, x.onde, x.tipo === 'CARTAO' ? 'fatura de ' + rotuloMesCurto(x.mes) : rotuloDia(x.data), x.divisao_rotulo].filter(Boolean).join(' · '))),
+      h('div', { class: 'ult-v' }, brl(x.valor)),
+      x.meu ? h('div', { class: 'acoes-linha' }, h('button', { class: 'btn sec mini', type: 'button', title: 'Editar', 'aria-label': 'Editar ' + x.descricao, onclick: () => editar(x) }, ico('editar')),
+        x.pode_desfazer ? h('button', { class: 'btn sec mini', type: 'button', title: 'Desfazer este lançamento (apaga)', 'aria-label': 'Desfazer ' + x.descricao, onclick: () => desfazer(x) }, ico('desfazer')) : null) : null))));
+}
 
 /** Frase do acerto do ponto de vista de quem está logado. */
 function fraseAcerto(ac, perfil, valor) {
@@ -220,21 +239,28 @@ function metasDoMes(m, perfil, ir) {
     h('div', { class: 'linhas' }, ativas.map(x => [h('span', {}, x.nome, h('span', { class: 'dica' }, ` · ${String(x.progresso).replace('.', ',')}% · até ${x.rotulo_alvo}`)), h('span', {}, x.falta_no_mes > 0 ? 'falta ' + brl(x.falta_no_mes) : 'em dia ✓')])));
 }
 async function render(alvo, { perfil, ir }) {
-  const corpo = h('div', {}, h('p', { class: 'carregando' }, 'Carregando…'));
-  const sel = seletorMes(m => carregar(m));
+  const corpo = h('div', {}); let seq = 0;
+  const sel = seletorMes(m => carregar(m)), recarregar = () => carregar(sel.valor(), true);
+  estado.atualizarTela = recarregar;   // V1.9: lançou pelo topo → o Início se atualiza no lugar
   alvo.append(cabPagina('Olá, ' + primeiroNome(perfil.nome), 'Seu mês em um olhar: quanto sobra, quem deve a quem, limites, contas e metas.', sel.el), corpo);
-  async function carregar(mes) {
-    limpar(corpo).append(h('p', { class: 'carregando' }, 'Carregando…'));
-    const [r, pn] = await Promise.all([GET('/api/resumo?mes=' + mes), GET('/api/painel?mes=' + mes)]); if (sel.valor() !== mes) return;
+  // V1.9: tudo numa só ida ao servidor; o que já foi visto aparece na hora e se confere por trás
+  function carregar(mes, silencioso) {
+    const n = ++seq, vivo = () => n === seq && corpo.isConnected;
+    return lerTela(['/api/resumo?mes=' + mes, '/api/painel?mes=' + mes, '/api/ultimos?n=5'], ([r, pn, u]) => pintar(r, pn, u), { vivo, vizinhos: true, opcional: ['/api/ultimos?n=5'],
+      carregando: silencioso ? null : () => trocar(corpo, h('p', { class: 'carregando' }, 'Carregando…')) })
+      .catch(e => { if (vivo()) trocar(corpo, h('div', { class: 'aviso erro' }, e.message)); });
+  }
+  function pintar(r, pn, u) {
     const minhas = ((r.pessoas.find(p => p.email === perfil.email) || {}).faturas || []).filter(f => f.total > 0 || f.paga);
-    limpar(corpo).append(...[
+    trocar(corpo, ...[
       orcamento(pn, ir),
-      previsaoETeto(pn, () => carregar(sel.valor())),
+      previsaoETeto(pn, recarregar),
       avisoAssinaturas(pn, ir),
       blocoAcerto(r, perfil, ir),
+      ultimosLancamentos(u, perfil, recarregar),
       r.aberto && (r.aberto.valor !== r.acerto.restante_abs || !r.acerto.pendente || r.aberto.devedor.email !== r.acerto.pendente.devedor.email) ? h('div', { class: 'aviso atencao' }, ico('alerta'), ` Somando todos os meses, ${primeiroNome(r.aberto.devedor.nome)} ainda deve ${brl(r.aberto.valor)} a ${primeiroNome(r.aberto.credor.nome)}. `, h('a', { href: '#/acerto' }, 'Ver histórico')) : null,
       pn.tem_rendas ? h('div', { class: 'pessoas' }, cartaoVoce(pn, perfil, minhas, ir), cartaoCasal(pn, ir)) : null,
-      h('div', { class: 'grade g2' }, categorias(pn), painelLimites(pn, () => carregar(sel.valor()))),
+      h('div', { class: 'grade g2' }, categorias(pn), painelLimites(pn, recarregar)),
       evolucao(pn),
       h('div', { class: 'grade g2', style: { marginTop: '16px' } }, contasDoMes(pn, perfil), proximoMes(pn, r)),
       h('div', { class: 'grade g2', style: { marginTop: '16px' } }, projecao(r.projecao, pn), metasDoMes(r.metas, perfil, ir) || h('div'))].filter(Boolean));

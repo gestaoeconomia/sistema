@@ -1,10 +1,10 @@
 <script>/* pages/acerto */
 const __m_pages_acerto = (() => {
 const { h, limpar, brl, fmtData, fmtDataCurta, hoje, lerValor, valorEdicao, primeiroNome, iniciais, ico, mesReferencia, rotuloMes } = __m_util;
-const { GET, POST, DEL, baixar, estado, carregarDominios } = __m_api;
+const { GET, POST, DEL, baixar, estado, carregarDominios, lerTela } = __m_api;
 // V1.6.1: depois de fechar/reabrir, pergunta ao servidor qual mês as telas devem abrir
 const atualizarReferencia = async () => { try { await carregarDominios(true); } catch (_) {} };
-const { cabPagina, seletorMes, tabela, modal, confirmar, toast, campo, segmentos, chipDivisao, aposExcluir } = __m_ui;
+const { cabPagina, seletorMes, tabela, modal, confirmar, toast, campo, segmentos, chipDivisao, aposExcluir, trocar } = __m_ui;
 const { fraseAcerto } = __m_pages_resumo;
 
 function formAcerto(perfil, ac, aoSalvar) {
@@ -22,35 +22,41 @@ function formAcerto(perfil, ac, aoSalvar) {
 }
 
 async function render(alvo, { perfil }) {
-  let mesAtual = null;
+  let mesAtual = null, seq = 0;
   const corpo = h('div', {}), hist = h('div', {});
-  const sel = seletorMes(m => carregar(m)), recarregar = () => carregar(sel.valor());
+  const sel = seletorMes(m => carregar(m)), recarregar = () => carregar(sel.valor(), true);
+  estado.atualizarTela = recarregar;   // V1.9
   alvo.append(cabPagina('Acerto do mês', 'Quanto cada um deve ao outro: parcelas divididas das faturas que vencem no mês + pix/débito divididos do mês.',
     h('div', { class: 'acoes-linha' }, sel.el, h('button', { class: 'btn sec', type: 'button', onclick: () => baixar('/api/exportar.csv?mes=' + sel.valor(), 'contas.csv').catch(e => toast(e.message, true)) }, ico('baixar'), 'Exportar')) ), corpo, hist);
 
-  async function carregar(mes) {
-    mesAtual = mes; limpar(corpo).append(h('p', { class: 'carregando' }, 'Carregando…'));
-    const [ac, hs] = await Promise.all([GET('/api/acerto?mes=' + mes), GET('/api/acerto/historico')]); if (mesAtual !== mes) return;
-    limpar(corpo); limpar(hist);
-    if (!ac.completo) { corpo.append(h('div', { class: 'aviso info' }, 'O acerto aparece quando as duas pessoas tiverem conta no app. Peça para a outra pessoa abrir o mesmo link e clicar em “Criar conta”.')); return; }
+  // V1.9: sem recarregar — o que já foi visto aparece na hora e se confere por trás; depois de registrar, a tela se atualiza no lugar
+  function carregar(mes, silencioso) {
+    mesAtual = mes; const n = ++seq, vivo = () => n === seq && corpo.isConnected;
+    return lerTela(['/api/acerto?mes=' + mes, '/api/acerto/historico'], ([ac, hs]) => pintar(ac, hs, mes), { vivo, vizinhos: true,
+      carregando: silencioso ? null : () => { trocar(corpo, h('p', { class: 'carregando' }, 'Carregando…')); trocar(hist); } })
+      .catch(e => { if (vivo()) trocar(corpo, h('div', { class: 'aviso erro' }, e.message)); });
+  }
+  function pintar(ac, hs, mes) {
+    const partes = [], partesH = [];
+    if (!ac.completo) { trocar(corpo, h('div', { class: 'aviso info' }, 'O acerto aparece quando as duas pessoas tiverem conta no app. Peça para a outra pessoa abrir o mesmo link e clicar em “Criar conta”.')); trocar(hist); return; }
     const [a, b] = ac.pessoas;
     // destaque
     let frase, det, zerado = false;
     if (!ac.devido && !ac.pendente) { frase = ['Nada a acertar em ' + ac.rotulo]; det = 'Sem gastos divididos no mês, ou os dois lados se compensam.'; zerado = true; }
     else if (!ac.pendente) { frase = ['Contas acertadas ✓']; det = `Saldo do mês de ${brl(ac.devido)} já acertado.`; zerado = true; }
     else { frase = fraseAcerto(ac.pendente, perfil, ac.pendente.valor); det = ac.pago ? `Saldo do mês: ${brl(ac.devido)} · já acertado: ${brl(ac.pago)}.` : `${primeiroNome(a.nome)} tem a receber ${brl(a.receber)} e ${primeiroNome(b.nome)} tem a receber ${brl(b.receber)}: a diferença é ${brl(ac.devido)}.`; }
-    corpo.append(h('div', { class: 'destaque' + (zerado ? ' zerado' : '') }, h('div', { class: 'txt' }, h('div', { class: 'r' }, 'Resultado de ' + ac.rotulo), h('div', { class: 'frase' }, frase), h('div', { class: 'd' }, det)),
+    partes.push(h('div', { class: 'destaque' + (zerado ? ' zerado' : '') }, h('div', { class: 'txt' }, h('div', { class: 'r' }, 'Resultado de ' + ac.rotulo), h('div', { class: 'frase' }, frase), h('div', { class: 'd' }, det)),
       ac.fechado ? null : h('button', { class: 'btn', type: 'button', onclick: () => formAcerto(perfil, ac, recarregar) }, ico('troca'), 'Registrar acerto')));
     // V1.5: fechamento do mês — depois do acerto, trava o que muda os números do mês (reabrir fica registrado e avisa o outro)
     const prazo = ac.prazo_fechar ? fmtData(ac.prazo_fechar) : '';   // V1.6: cada mês pode ser fechado até o dia 5 do mês seguinte
-    if (ac.fechado) corpo.append(h('div', { class: 'aviso fechado' }, ico('cadeado'), h('span', {}, ` ${ac.rotulo} está fechado (por ${primeiroNome(ac.fechado.por_nome)} em ${fmtData(String(ac.fechado.em).slice(0, 10))}). Lançamentos que mudam os valores deste mês ficam travados; descrição e categoria ainda podem ser corrigidas. `),
+    if (ac.fechado) partes.push(h('div', { class: 'aviso fechado' }, ico('cadeado'), h('span', {}, ` ${ac.rotulo} está fechado (por ${primeiroNome(ac.fechado.por_nome)} em ${fmtData(String(ac.fechado.em).slice(0, 10))}). Lançamentos que mudam os valores deste mês ficam travados; descrição e categoria ainda podem ser corrigidas. `),
       h('button', { class: 'btn sec mini', type: 'button', onclick: async () => { if (!(await confirmar('Reabrir ' + ac.rotulo + '?', 'Os lançamentos deste mês voltam a poder ser alterados. ' + (perfil.parceiro ? perfil.parceiro.apelido + ' será avisado(a).' : ''), 'Reabrir'))) return; try { await POST('/api/meses/' + mes + '/reabrir', {}); atualizarReferencia(); toast('Mês reaberto.'); recarregar(); } catch (e) { toast(e.message, true); } } }, 'Reabrir o mês')));
-    else if (ac.pode_fechar) corpo.append(h('div', { class: 'aviso info fechar-mes' }, ico('cadeado'), h('span', {}, (ac.pendente ? ' Quando o acerto estiver feito, feche o mês: os números dele não mudam mais sem querer.' : ' Tudo acertado? Feche o mês para os números dele não mudarem sem querer.') + (prazo ? ` Dá para fechar até ${prazo}. ` : ' ')),
+    else if (ac.pode_fechar) partes.push(h('div', { class: 'aviso info fechar-mes' }, ico('cadeado'), h('span', {}, (ac.pendente ? ' Quando o acerto estiver feito, feche o mês: os números dele não mudam mais sem querer.' : ' Tudo acertado? Feche o mês para os números dele não mudarem sem querer.') + (prazo ? ` Dá para fechar até ${prazo}. ` : ' ')),
       h('button', { class: 'btn sec mini', type: 'button', onclick: async () => { if (!(await confirmar('Fechar ' + ac.rotulo + '?', (ac.pendente ? `Ainda falta acertar ${brl(ac.pendente.valor)}. ` : '') + 'Compras, pix e gastos fixos que mudam os valores deste mês ficam travados até alguém reabrir. Marcar fatura ou conta como paga continua liberado.', 'Fechar o mês'))) return; try { await POST('/api/meses/' + mes + '/fechar', {}); const antes = mesReferencia(); await atualizarReferencia(); const ref = mesReferencia(); if (ref !== antes) { estado.mes = ref; toast(ac.rotulo + ' fechado. Agora o app já mostra ' + rotuloMes(ref).toLowerCase() + '.'); } else toast(ac.rotulo + ' fechado.'); recarregar(); } catch (e) { toast(e.message, true); } } }, 'Fechar o mês')));
     // comparação
     const tot = v => v == null ? h('span', { title: 'Privado: você vê só o que é dividido' }, '—') : brl(v);
     const linha = (rot, fa, fb, cls) => [h('td', { class: cls || '' }, rot), h('td', { class: 'num ' + (cls || '') }, fa), h('td', { class: 'num ' + (cls || '') }, fb)];
-    corpo.append(h('div', { class: 'grade g2' },
+    partes.push(h('div', { class: 'grade g2' },
       h('div', { class: 'painel' }, h('h2', {}, 'Como chegamos nesse valor'), h('p', { class: 'sub' }, '“A receber” = metade do que foi dividido + o valor inteiro do que era só do outro. Os totais do outro são privados (—).'),
         h('div', { class: 'tabela-wrap compacta' }, h('table', { class: 't' }, h('thead', {}, h('tr', {}, h('th', {}, ''), h('th', { class: 'num' }, a.nome), h('th', { class: 'num' }, b.nome))),
           h('tbody', {},
@@ -65,16 +71,17 @@ async function render(alvo, { perfil }) {
           ac.acertos, { vazio: 'Nenhum acerto registrado neste mês.' }),
         ac.pendente ? h('div', { class: 'aviso atencao' }, 'Falta acertar ', h('b', {}, brl(ac.pendente.valor)), ` (${primeiroNome(ac.pendente.devedor.nome)} → ${primeiroNome(ac.pendente.credor.nome)}).`) : null)));
     // itens
-    corpo.append(h('div', { class: 'painel' }, h('h2', {}, 'Lançamentos que entram no acerto'), h('p', { class: 'sub' }, 'Só o que foi dividido ou é todo do outro. Lançamentos “só meu” não aparecem aqui.'),
+    partes.push(h('div', { class: 'painel' }, h('h2', {}, 'Lançamentos que entram no acerto'), h('p', { class: 'sub' }, 'Só o que foi dividido ou é todo do outro. Lançamentos “só meu” não aparecem aqui.'),
       tabela([{ titulo: 'Data', f: i => fmtDataCurta(i.data) }, { titulo: 'Descrição', f: i => h('div', {}, i.descricao, h('div', { class: 'sec-txt' }, i.origem === 'CARTAO' ? `${i.cartao} · parcela ${i.parcela}` : ({ PIX: 'Pix', DEBITO: 'Débito', DINHEIRO: 'Dinheiro' }[i.forma] || i.forma))) },
         { titulo: 'Pago por', f: i => i.pagador === perfil.email ? 'Você' : primeiroNome(i.pagador_nome) }, { titulo: 'Divisão', f: i => chipDivisao(i.divisao, i.divisao_rotulo) },
         { titulo: 'Valor', num: true, f: i => brl(i.valor) }, { titulo: 'O outro deve', num: true, f: i => brl(i.parte) }], ac.itens, { vazio: 'Nenhum lançamento dividido neste mês.' })));
     // histórico
-    hist.append(h('div', { class: 'painel' }, h('div', { class: 'titulo-painel' }, h('div', {}, h('h2', {}, 'Histórico dos meses'), h('p', { class: 'sub' }, 'Clique em um mês para abrir.'))),
+    partesH.push(h('div', { class: 'painel' }, h('div', { class: 'titulo-painel' }, h('div', {}, h('h2', {}, 'Histórico dos meses'), h('p', { class: 'sub' }, 'Clique em um mês para abrir.'))),
       hs.aberto ? h('div', { class: 'aviso atencao' }, ico('alerta'), ` Somando todos os meses, ${primeiroNome(hs.aberto.devedor.nome)} ainda deve ${brl(hs.aberto.valor)} a ${primeiroNome(hs.aberto.credor.nome)}.`) : h('div', { class: 'aviso ok' }, ico('ok'), ' Todos os meses estão acertados.'),
       tabela([{ titulo: 'Mês', f: m => m.rotulo }, { titulo: 'Resultado', f: m => m.devedor ? `${primeiroNome(m.devedor.nome)} devia ${brl(m.devido)} a ${primeiroNome(m.credor.nome)}` : 'sem saldo' },
         { titulo: 'Acertado', num: true, f: m => brl(m.pago) }, { titulo: 'Situação', f: m => m.pendente ? h('span', { class: 'chip aberta' }, `falta ${brl(m.pendente.valor)}`) : h('span', { class: 'chip paga' }, 'acertado') }],
         hs.meses, { vazio: 'Ainda não há meses com lançamentos.', aoClicar: m => { const inp = sel.el.querySelector('input[type=month]'); inp.value = m.mes; inp.dispatchEvent(new Event('change')); window.scrollTo(0, 0); } })));
+    trocar(corpo, partes); trocar(hist, partesH);
   }
   await carregar(sel.valor());
 }

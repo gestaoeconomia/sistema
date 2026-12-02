@@ -1,7 +1,7 @@
 <script>/* main */
 const __m_main = (() => {
 const { h, ico, limpar, qs, iniciais, primeiroNome, modoDiscreto, definirDiscreto } = __m_util;
-const { GET, POST, estado, definirAoExpirar, carregarDominios, definirSessao, lerSessao, lerManter, definirManter, retomarSilencioso } = __m_api;
+const { GET, POST, estado, definirAoExpirar, carregarDominios, definirSessao, lerSessao, lerManter, definirManter, retomarSilencioso, novaTela, esquecerMemoria } = __m_api;
 const { toast, campo, confirmar } = __m_ui;
 const ROTAS = {
   resumo: { titulo: 'Início', icone: 'home', grupo: 'Visão geral', cor: '#0E4D5B', mod: () => __m_pages_resumo },
@@ -24,6 +24,8 @@ let shell = null, rotaAtual = null;
 
 function rotaDoHash() { const [caminho, q] = location.hash.replace(/^#\/?/, '').split('?'); return { nome: caminho || '', query: Object.fromEntries(new URLSearchParams(q || '')) }; }
 function ir(nome, query) { location.hash = '#/' + nome + (query && Object.keys(query).length ? '?' + qs(query) : ''); }
+/** V1.9: abre uma tela num mês (ex.: o "Ver" do aviso de onde a compra entrou). Mesma tela e mesmo endereço: só redesenha. */
+estado.irPara = (nome, { mes, query } = {}) => { if (mes) estado.mes = mes; const alvo = '#/' + nome + (query && Object.keys(query).length ? '?' + qs(query) : ''); if (location.hash === alvo) rotear(); else location.hash = alvo; };
 /** V1.4 (do SIG V6.3): quando o próprio app troca o endereço e já chama rotear(), o aviso de "endereço mudou" não monta a tela de novo
  *  (ao entrar, o Início era montado duas vezes e pedia tudo em dobro ao servidor). */
 let hashTratado = null;
@@ -144,12 +146,13 @@ function desenharShell() {
     h('div', { class: 'eu', title: p.email }, h('div', { class: 'avatar', style: { background: 'var(--pessoa-a)' } }, iniciais(p.nome)), h('div', {}, h('b', {}, p.nome), h('span', {}, p.email))));
   const trilha = h('div', { class: 'trilha' }), conteudo = h('div', { class: 'conteudo', id: 'conteudo' });
   const sino = montarSino();
-  const depoisDeLancar = () => { if (rotaAtual) rotear(); atualizarAvisos(true); };
+  // V1.9: lançou pelos botões do topo — a tela aberta só se atualiza (sem remontar nem voltar ao topo); a resposta da gravação já trouxe os dados novos
+  const depoisDeLancar = r => { if (estado.atualizarTela) estado.atualizarTela(r); else if (rotaAtual) rotear(); atualizarAvisos(true); };
   // V1.5: modo discreto — esconde os valores (ex.: ao abrir o app em público); a escolha fica neste aparelho
   const olho = h('button', { class: 'btn sec mini so-icone olho', type: 'button', 'data-sem-trava': '1', onclick: () => { definirDiscreto(!modoDiscreto()); pintarOlho(); toast(modoDiscreto() ? 'Valores escondidos neste aparelho.' : 'Valores à mostra.'); if (rotaAtual) rotear(); } });
   const pintarOlho = () => { limpar(olho).append(ico(modoDiscreto() ? 'olhoX' : 'olho')); olho.title = modoDiscreto() ? 'Mostrar os valores' : 'Esconder os valores (modo discreto)'; olho.setAttribute('aria-label', olho.title); olho.setAttribute('aria-pressed', String(modoDiscreto())); };
   pintarOlho(); definirDiscreto(modoDiscreto());
-  const sair = h('button', { class: 'btn sec mini sair', type: 'button', title: 'Sair', onclick: async () => { const t = lerManter(); definirManter(''); esquecerAparelho(); try { await POST('/api/auth/sair', { token: t }); } catch (_) {} definirSessao(''); estado.perfil = null; estado.dominios = null; location.hash = '#/login'; rotear(); } }, ico('sair'), h('span', { class: 'txt' }, 'Sair'));
+  const sair = h('button', { class: 'btn sec mini sair', type: 'button', title: 'Sair', onclick: async () => { const t = lerManter(); definirManter(''); esquecerAparelho(); try { await POST('/api/auth/sair', { token: t }); } catch (_) {} esquecerMemoria(); definirSessao(''); estado.perfil = null; estado.dominios = null; location.hash = '#/login'; rotear(); } }, ico('sair'), h('span', { class: 'txt' }, 'Sair'));
   const main = h('div', { class: 'principal' }, h('div', { class: 'topo' }, h('button', { class: 'btn sec mini menu-btn', type: 'button', 'aria-label': 'Abrir menu', onclick: () => abrirMenu() }, ico('menu')), trilha,
       h('button', { class: 'btn sec mini so-icone', type: 'button', title: 'Buscar lançamentos', 'aria-label': 'Buscar lançamentos', onclick: () => ir('busca') }, ico('lupa')),
       olho, sino.el,
@@ -327,7 +330,7 @@ async function rotearInterno() {
   shell.abas.querySelectorAll('.aba').forEach(a => a.classList.toggle('ativo', a.dataset.rota === nome || (a.dataset.rota === '__mais' && !['resumo', 'acerto', 'faturas', 'gastos'].includes(nome))));
   if (shell.aoTrocarTela) shell.aoTrocarTela(nome);
   limpar(shell.trilha).append(h('span', { class: 'trilha-app' }, r.grupo + ' › '), h('b', {}, r.titulo)); document.title = r.titulo + ' · Gestão Financeira';
-  limpar(shell.conteudo); const navT = iniciarTC(nome);
+  limpar(shell.conteudo); novaTela(); const navT = iniciarTC(nome);
   try {
     const dom = await carregarDominios(); if (rotaAtual !== nome) return;
     await r.mod().render(limpar(shell.conteudo), { query, perfil: estado.perfil, dom, ir });

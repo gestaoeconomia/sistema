@@ -53,21 +53,49 @@ function analisarUrl_(u) {
   return { path: i < 0 ? u : u.slice(0, i), query: q };
 }
 
+function acharRota_(metodo, path) {
+  for (var i = 0; i < ROTAS_.length; i++) {
+    var r = ROTAS_[i]; if (r.metodo !== metodo) continue; var m = path.match(r.rx);
+    if (m) return { rota: r, args: m.slice(1).map(function (x) { return decodeURIComponent(x); }) };
+  }
+  return null;
+}
+/** V1.9: executa uma LEITURA (GET) para quem já está identificado — usada pelo lote (/api/varios) e pelas telas devolvidas junto
+ *  com uma gravação ("depois"). Nunca lança exceção: devolve { s, d } como a api(). Só rotas de leitura comuns (sem login, sem arquivo). */
+function lerRota_(perfil, u) {
+  try {
+    if (typeof u !== 'string' || u.indexOf('/api/') !== 0 || u.length > 2000) throw erro_(400, 'Leitura inválida.');
+    var url = analisarUrl_(u), a = acharRota_('GET', url.path);
+    if (!a || a.rota.opts.escreve || a.rota.opts.publica || a.rota.opts.semLote) throw erro_(404, 'Rota não encontrada.');
+    var res = a.rota.fn.apply(null, [{ perfil: perfil, url: url, query: url.query, body: {}, raw: null }].concat(a.args));
+    if (res && res.__arquivo) throw erro_(400, 'Arquivos não vêm em lote.');
+    return { s: 200, d: JSON.parse(JSON.stringify(res === undefined ? { ok: true } : res)) };
+  } catch (e) {
+    var st = e && e.status ? e.status : 500; if (st === 500) { try { console.error(String(e && e.stack || e)); } catch (_) {} }
+    return { s: st, d: { erro: st === 500 ? 'Erro interno. Tente novamente.' : e.message } };
+  }
+}
+var MAX_LOTE_ = 10;
+
 /** Único ponto de entrada chamado pelo navegador. Nunca lança exceção: devolve { s, d }.
  *  V1.4 (do SIG V6.3): uma só ida ao cache traz a sessão de quem chama e as tabelas que a rota costuma usar (D.rota);
  *  nas gravações, versões/contadores/blocos do cache são gravados de uma vez, ANTES de soltar a trava (D.adiar). */
 function api(req) {
   var travou = false, lock = null;
+  // confirma na planilha o que acabou de ser escrito (flush) e grava versões, contadores e blocos do cache ANTES de liberar a vez:
+  // quem entrar em seguida já lê os dados novos
+  var soltar = function () {
+    if (!(travou && lock)) return; travou = false;
+    try { D.adiar(false); } catch (e2) { try { console.error('Falha ao gravar versões: ' + (e2 && e2.message)); } catch (_) {} }
+    try { lock.releaseLock(); } catch (_) {}
+  };
   try {
     D.reiniciarMemoria(); A.usarToken(req && req.t); A.usarAparelho(req && req.dv);
     if (!req || typeof req !== 'object' || typeof req.u !== 'string' || ['GET', 'POST', 'PUT', 'DELETE'].indexOf(req.m) < 0 || req.u.indexOf('/api/') !== 0 || req.u.length > 4000) throw erro_(400, 'Requisição inválida.');
     if (typeof req.raw === 'string' && req.raw.length > 4e6) throw erro_(413, 'Arquivo grande demais (limite de ~2 MB).');
-    var url = analisarUrl_(req.u), alvo = null, args = [];
-    for (var i = 0; i < ROTAS_.length; i++) {
-      var r = ROTAS_[i]; if (r.metodo !== req.m) continue; var m = url.path.match(r.rx);
-      if (m) { alvo = r; args = m.slice(1).map(function (x) { return decodeURIComponent(x); }); break; }
-    }
-    if (!alvo) throw erro_(404, 'Rota não encontrada.');
+    var url = analisarUrl_(req.u), achou = acharRota_(req.m, url.path);
+    if (!achou) throw erro_(404, 'Rota não encontrada.');
+    var alvo = achou.rota, args = achou.args;
     var grava = req.m !== 'GET' || !!alvo.opts.escreve;
     D.rota(chaveRota_(alvo, req), A.chavesCache(), grava);
     var perfil = A.perfilAtual();
@@ -83,7 +111,13 @@ function api(req) {
     var res = alvo.fn.apply(null, [c].concat(args));
     D.descarregarAuditoria(); D.aprender();
     if (res && res.__arquivo) return { s: 200, f: { nome: res.nome, tipo: res.tipo, b64: res.b64 } };
-    return JSON.parse(JSON.stringify({ s: 200, d: res === undefined ? { ok: true } : res })); // só JSON puro volta ao navegador
+    var saida = JSON.parse(JSON.stringify({ s: 200, d: res === undefined ? { ok: true } : res })); // só JSON puro volta ao navegador
+    // V1.9: a gravação já devolve a tela aberta atualizada (uma ida ao servidor em vez de três). As leituras rodam DEPOIS de soltar a
+    // trava, para não segurar a vez do outro usuário; a memória desta execução já tem o que acabou de ser gravado.
+    if (Array.isArray(req.depois) && req.depois.length && c.perfil && !/^\/api\/auth\//.test(url.path)) {
+      soltar(); saida.x = req.depois.slice(0, MAX_LOTE_).map(function (u) { return lerRota_(c.perfil, u); });
+    }
+    return saida;
   } catch (e) {
     var st = e && e.status ? e.status : 500;
     if (st === 500) { try { console.error(String(e && e.stack || e)); } catch (_) {} }
@@ -93,12 +127,7 @@ function api(req) {
     if (st === 500) { try { if (D.prop('DEBUG') === '1') d.erro += ' [' + String(e && e.message || e).slice(0, 300) + ']'; } catch (_) {} }
     return { s: st, d: d };
   } finally {
-    if (travou && lock) {
-      // confirma na planilha o que acabou de ser escrito (flush) e grava versões, contadores e blocos do cache ANTES de liberar a vez:
-      // quem entrar em seguida já lê os dados novos
-      try { D.adiar(false); } catch (e2) { try { console.error('Falha ao gravar versões: ' + (e2 && e2.message)); } catch (_) {} }
-      try { lock.releaseLock(); } catch (_) {}
-    }
+    soltar();
     try { D.fim(); } catch (_) {}
   }
 }

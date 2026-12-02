@@ -53,8 +53,20 @@ const semAcento = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').
 const iniciais = nome => String(nome || '').split(' ').filter(Boolean).slice(0, 2).map(s => s[0]).join('').toUpperCase();
 const primeiroNome = nome => String(nome || '').trim().split(/\s+/)[0] || '';
 /** "1.234,56" | "1234,56" | "1234.56" | 1234.56 → número (NaN se inválido) */
+// V1.9: valor com conta — "45,90+12" vira 57,90 e "3x12,50" vira 37,50 (somar, multiplicar e dividir; o "-" continua sendo estorno)
+const TEM_CONTA = /\d\s*[+*x×/]\s*[\d,.]/i;
+function avaliarConta(txt) {
+  const s = String(txt || '').replace(/[R$\s]/g, '').replace(/×/g, 'x').replace(/[+*x/]+$/i, ''), neg = /[-−]/.test(s);   // "12+" (sinal solto no fim) vale 12
+  const partes = s.replace(/[-−]/g, '').split(/([+*x/])/i).filter(p => p !== ''); if (!partes.length) return NaN;
+  const num = p => lerValor(p); let termos = [], atual = num(partes[0]), i = 1;
+  while (i < partes.length) { const op = partes[i].toLowerCase(), b = num(partes[i + 1] || ''); if (isNaN(b)) return NaN;
+    if (op === '+') { termos.push(atual); atual = b; } else if (op === '*' || op === 'x') atual *= b; else if (op === '/') { if (!b) return NaN; atual /= b; } i += 2; }
+  termos.push(atual); const tot = termos.reduce((a, x) => a + x, 0); if (isNaN(tot)) return NaN;
+  const r = Math.round(tot * 100) / 100; return neg ? -r : r;
+}
 function lerValor(v) {
-  if (typeof v === 'number') return v; let s = String(v || '').trim().replace(/[R$\s]/g, ''); if (!s) return NaN;
+  if (typeof v === 'number') return v; if (TEM_CONTA.test(String(v || ''))) return avaliarConta(v);
+  let s = String(v || '').trim().replace(/[R$\s]/g, ''); if (!s) return NaN;
   const neg = /^[-−]/.test(s); s = s.replace(/^[-−]/, '');
   if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.'); else if (!/^\d+\.\d{1,2}$/.test(s)) s = s.replace(/\./g, '');
   const n = Number(s); return isNaN(n) ? NaN : (neg ? -n : n);
@@ -71,12 +83,22 @@ function mascararMoeda(el) {
   el.value = (neg ? '-' : '') + int + ',' + c.slice(-2);
   try { el.setSelectionRange(el.value.length, el.value.length); } catch (e) { /* alguns tipos não aceitam */ }
 }
-document.addEventListener('input', ev => { const el = ev.target; if (el && el.matches && el.matches('input[inputmode=decimal]:not([data-livre])')) mascararMoeda(el); }, true);
+const ehCampoValor = el => el && el.matches && el.matches('input[inputmode=decimal]:not([data-livre])');
+document.addEventListener('input', ev => { const el = ev.target; if (!ehCampoValor(el)) return; if (/[+*x×/]/i.test(el.value)) { el.classList.add('com-conta'); return; } el.classList.remove('com-conta'); mascararMoeda(el); }, true);
+// a conta vira o resultado ao sair do campo ou ao apertar Enter (antes de o Enter salvar)
+function fecharConta(el) {
+  if (!ehCampoValor(el) || !/[+*x×/]/i.test(el.value)) return; const r = avaliarConta(el.value); el.classList.remove('com-conta');
+  el.value = isNaN(r) ? '' : (r < 0 ? '-' : '') + Math.abs(r).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true }));
+}
+document.addEventListener('focusout', ev => fecharConta(ev.target), true);
+document.addEventListener('keydown', ev => { if (ev.key === 'Enter') fecharConta(ev.target); }, true);
 // V1.2 (do SIG V6.8): o calendário dos campos de data só oferece datas possíveis (2010 a 2100) — o servidor também confere
 document.addEventListener('focusin', ev => { const el = ev.target; if (el && el.tagName === 'INPUT' && (el.type === 'date' || el.type === 'month')) { const d = el.type === 'date'; if (!el.min) el.min = d ? '2010-01-01' : '2010-01'; if (!el.max) el.max = d ? '2100-12-31' : '2100-12'; } }, true);
 const valorEdicao = n => n == null || n === '' ? '' : Number(n).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 const ICONES = {
+  filtro: 'M3 5h18l-7 8v6l-4 2v-8L3 5z', pontos: 'M5 12h.01M12 12h.01M19 12h.01', voltar: 'M9 14L4 9l5-5M4 9h11a5 5 0 010 10h-3',
   home: 'M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10',
   cartao: 'M3 6a2 2 0 012-2h14a2 2 0 012 2v12a2 2 0 01-2 2H5a2 2 0 01-2-2zM3 10h18M7 15h4',
   pix: 'M12 3l9 9-9 9-9-9zM8 12h8',
@@ -117,7 +139,7 @@ function ico(nome, extra) {
   const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', 'ico' + (extra ? ' ' + extra : '')); s.setAttribute('aria-hidden', 'true');
   const p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); p.setAttribute('d', ICONES[nome] || ICONES.info); s.append(p); return s;
 }
-return { h, limpar, fmtData, fmtDataCurta, fmtN, brl, modoDiscreto, definirDiscreto, hoje, mesReferencia, definirMesReferencia, DIA_VIRADA, MESES, cap, rotuloMes, rotuloMesCurto, somarMeses, qs, semAcento, iniciais, primeiroNome, lerValor, valorEdicao, ico };
+return { avaliarConta, h, limpar, fmtData, fmtDataCurta, fmtN, brl, modoDiscreto, definirDiscreto, hoje, mesReferencia, definirMesReferencia, DIA_VIRADA, MESES, cap, rotuloMes, rotuloMesCurto, somarMeses, qs, semAcento, iniciais, primeiroNome, lerValor, valorEdicao, ico };
 })();
 </script>
 <script>/* api */
@@ -227,8 +249,26 @@ function mostrarIndicador(mais) {
   }, 250);
   else if (indicador) indicador.remove();
 }
+// ---------- V1.9: memória das leituras ----------
+// Cada leitura fica guardada pelo endereço. A tela mostra NA HORA o que já foi visto e confere com o servidor por trás.
+// Toda gravação leva junto as leituras da tela aberta ("depois"): a resposta já traz a tela atualizada (uma ida ao servidor só).
+const memoria = new Map(); let versaoMem = 0; const FRESCO_MS = 20000, MAX_MEM = 80;
+const NAO_GUARDA = /^\/api\/(auth\/|eu\b|config\b|varios\b|exportar|avisos\/hoje|notificacoes|historico\?)/;
+// compara sem ligar para a ordem das chaves nem para vazio × null (a memória do servidor e a planilha diferem nisso)
+const canonico = d => JSON.stringify(d, (k, v) => v === null || v === '' ? undefined : (v && typeof v === 'object' && !Array.isArray(v) ? Object.keys(v).sort().reduce((a, x) => (a[x] = v[x], a), {}) : v));
+const copia = d => d == null || typeof d !== 'object' ? d : (typeof structuredClone === 'function' ? structuredClone(d) : JSON.parse(JSON.stringify(d)));
+function lembrar(u, d, v) { if (NAO_GUARDA.test(u)) return; memoria.delete(u); memoria.set(u, { d, t: Date.now(), v: v == null ? versaoMem : v, c: canonico(d) }); while (memoria.size > MAX_MEM) memoria.delete(memoria.keys().next().value); }
+const fresca = m => !!m && m.v === versaoMem && Date.now() - m.t < FRESCO_MS;
+function esquecerMemoria() { memoria.clear(); versaoMem++; }
+// o que a tela aberta lê, por parte da tela (ex.: a lista e a fatura escolhida) — vai junto com cada gravação
+const partesTela = new Map();
+function novaTela() { partesTela.clear(); estado.atualizarTela = null; }
+const leiturasDaTela = () => [...new Set([].concat(...partesTela.values()))].slice(0, 10);
+
 const emAndamento = new Map();
 function api(metodo, url, corpo, opcoes = {}) {
+  // gravação: leva junto as leituras da tela aberta (menos login/sessão e gravações de fundo)
+  if (metodo !== 'GET' && opcoes.depois === undefined && !opcoes.silencioso && !/^\/api\/auth\//.test(url)) opcoes = Object.assign({}, opcoes, { depois: leiturasDaTela() });
   if (metodo === 'GET' || opcoes.silencioso) return apiBase(metodo, url, corpo, opcoes);   // silencioso (V1.3): gravação de fundo, sem "Processando…"
   const chave = metodo + ' ' + url + ' ' + JSON.stringify(corpo === undefined ? null : corpo) + ' ' + (opcoes.raw ? opcoes.raw.length + ':' + opcoes.raw.slice(0, 64) : '');
   if (emAndamento.has(chave)) return emAndamento.get(chave); // clique duplo que escapou: não grava duas vezes
@@ -238,14 +278,65 @@ function api(metodo, url, corpo, opcoes = {}) {
 }
 async function apiBase(metodo, url, corpo, opcoes = {}) {
   const req = { m: metodo, u: url, t: lerSessao() }; if (corpo !== undefined) req.b = corpo; if (opcoes.raw) req.raw = opcoes.raw;
-  const r = await rpc(req);
+  if (metodo !== 'GET' && opcoes.depois && opcoes.depois.length) req.depois = opcoes.depois;
+  const v0 = versaoMem, r = await rpc(req);
   if (!r || typeof r.s !== 'number') throw new ErroApi('Resposta inesperada do servidor.', 500);
   if (r.s === 401 && !opcoes.jaRetomou && !/^\/api\/auth\//.test(url) && await retomarSilencioso()) return apiBase(metodo, url, corpo, Object.assign({}, opcoes, { jaRetomou: true }));
-  if (r.s >= 400) { if (r.s === 401 && !opcoes.semRedirecionar && estado.perfil) { estado.perfil = null; definirSessao(''); aoExpirar(); } throw new ErroApi((r.d && r.d.erro) || 'Erro inesperado.', r.s, r.d); }
+  if (r.s >= 400) { if (r.s === 401 && !opcoes.semRedirecionar && estado.perfil) { estado.perfil = null; definirSessao(''); esquecerMemoria(); aoExpirar(); } throw new ErroApi((r.d && r.d.erro) || 'Erro inesperado.', r.s, r.d); }
   if (r.d && r.d.sessao) definirSessao(r.d.sessao);
+  if (metodo === 'GET') { if (!opcoes.bruto && corpo === undefined) lembrar(url, r.d, v0); }
+  else if (/^\/api\/(auth\/|cadastro)/.test(url)) esquecerMemoria();   // entrou, saiu ou trocou de conta: nada do que estava na memória vale
+  else {   // gravou: o que estava na memória pode ter mudado; o que veio junto ("depois") já é o novo
+    versaoMem++; if (Array.isArray(r.x) && req.depois) r.x.forEach((x, i) => { if (x && x.s === 200) lembrar(req.depois[i], x.d); });
+  }
   return opcoes.bruto ? r : r.d;
 }
-const GET = (u, o) => api('GET', u, undefined, o);
+/** Leitura. Se a mesma leitura foi feita há pouco (e nada foi gravado desde então), vem da memória, sem ir ao servidor. */
+const GET = (u, o = {}) => { if (!o.forcar && !NAO_GUARDA.test(u)) { const m = memoria.get(u); if (fresca(m)) return Promise.resolve(copia(m.d)); } return api('GET', u, undefined, o); };
+/** Várias leituras numa só ida ao servidor. Devolve [{ ok, d, erro }] na mesma ordem. Servidor antigo (sem o lote): uma a uma. */
+let semLote = false;
+async function lerVarios(urls) {
+  if (urls.length === 1 || semLote) return Promise.all(urls.map(u => api('GET', u).then(d => ({ ok: true, d }), erro => ({ ok: false, erro }))));
+  const v0 = versaoMem; let r;
+  try { r = await api('GET', '/api/varios', { urls }); }
+  catch (e) { if (e && (e.status === 404 || e.status === 400)) { semLote = true; return lerVarios(urls); } throw e; }
+  return r.r.map((x, i) => { if (x.s === 200) { lembrar(urls[i], x.d, v0); return { ok: true, d: x.d }; } return { ok: false, erro: new ErroApi((x.d && x.d.erro) || 'Erro inesperado.', x.s, x.d) }; });
+}
+/**
+ * V1.9: lê o que uma tela (ou parte dela) mostra e chama pintar(dados, info).
+ *  • já visto: pinta NA HORA com a memória e confere por trás — só pinta de novo se algo mudou;
+ *  • nunca visto: chama op.carregando() (o "Carregando…") e pinta quando chegar.
+ * op: { parte, vivo() (a tela ainda é a mesma?), carregando(), opcional: [urls que podem falhar], vizinhos (pré-carrega o mês anterior e o seguinte) }
+ */
+async function lerTela(urls, pintar, op = {}) {
+  urls = urls.filter(Boolean); partesTela.set(op.parte || 'principal', urls);
+  const vivo = op.vivo || (() => true), mems = urls.map(u => memoria.get(u)), opc = op.opcional || [];
+  const conferir = async pintado => {
+    let rs; try { rs = await lerVarios(urls); } catch (e) { if (pintado !== null) return; throw e; }
+    if (!vivo()) return;
+    const falha = rs.find((x, i) => !x.ok && !opc.includes(urls[i]));
+    if (falha) { if (pintado !== null) return; throw falha.erro; }
+    const novo = rs.map(x => x.ok ? canonico(x.d) : '').join('\n');
+    if (novo !== pintado) await pintar(rs.map(x => x.ok ? x.d : null), { atualizacao: pintado !== null });
+    preCarregar(urls, op);
+  };
+  if (mems.every(Boolean)) {
+    const pintado = mems.map(m => m.c).join('\n'); await pintar(mems.map(m => copia(m.d)), { daMemoria: true });
+    if (mems.every(fresca)) preCarregar(urls, op); else conferir(pintado).catch(() => {});
+    return;
+  }
+  if (op.carregando) op.carregando();
+  await conferir(null);
+}
+let preCarregando = null;
+function preCarregar(urls, op) {
+  if (!op.vizinhos) return; clearTimeout(preCarregando);
+  preCarregando = setTimeout(() => {
+    if (document.hidden || (op.vivo && !op.vivo())) return; const alvos = [];
+    urls.forEach(u => { const m = u.match(/([?&]mes=)(\d{4}-\d{2})/); if (!m) return; [-1, 1].forEach(d => { const x = u.replace(m[0], m[1] + __m_util.somarMeses(m[2], d)); if (!memoria.has(x)) alvos.push(x); }); });
+    if (alvos.length) lerVarios([...new Set(alvos)].slice(0, 10)).catch(() => {});
+  }, 1500);
+}
 const POST = (u, b, o) => api('POST', u, b === undefined ? {} : b, o || {});
 /** Lê um arquivo do computador/celular como base64 (para enviar o PDF da fatura). */
 const lerArquivoBase64 = arq => new Promise((ok, falha) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(',')[1] || ''); fr.onerror = () => falha(new ErroApi('Não foi possível ler o arquivo.', 0)); fr.readAsDataURL(arq); });
@@ -281,13 +372,13 @@ async function baixar(url, nomePadrao) {
   const r = await api('GET', url, undefined, { bruto: true }); if (!r.f) throw new ErroApi('O servidor não devolveu o arquivo.', 500);
   salvarArquivo(blobDe(r.f), r.f.nome || nomePadrao);
 }
-async function carregarDominios(forcar) { if (!estado.dominios || forcar) estado.dominios = await GET('/api/dominios'); return estado.dominios; }
-return { ErroApi, estado, definirAoExpirar, api, GET, POST, PUT, DEL, baixar, salvarArquivo, carregarDominios, lerArquivoBase64, definirSessao, lerSessao, lerManter, definirManter, retomarSilencioso };
+async function carregarDominios(forcar) { if (!estado.dominios || forcar) estado.dominios = await GET('/api/dominios', { forcar: !!forcar }); return estado.dominios; }
+return { lerTela, lerVarios, novaTela, esquecerMemoria, ErroApi, estado, definirAoExpirar, api, GET, POST, PUT, DEL, baixar, salvarArquivo, carregarDominios, lerArquivoBase64, definirSessao, lerSessao, lerManter, definirManter, retomarSilencioso };
 })();
 </script>
 <script>/* ui */
 const __m_ui = (() => {
-const { h, ico, limpar, rotuloMes, somarMeses, hoje, mesReferencia, DIA_VIRADA } = __m_util;
+const { h, ico, limpar, rotuloMes, somarMeses, hoje, mesReferencia, DIA_VIRADA, brl } = __m_util;
 const { estado } = __m_api;
 function toast(msg, erro) { const t = h('div', { class: 'toast' + (erro ? ' erro' : ''), role: erro ? 'alert' : 'status' }, msg); document.getElementById('toasts').append(t); setTimeout(() => t.remove(), erro ? 7000 : 3800); }
 /** V1.5: aviso com um botão (ex.: "Desfazer"), que fica ~10 s na tela. */
@@ -299,7 +390,7 @@ function toastAcao(msg, rotulo, acao, ms = 10000) {
 /** V1.5: depois de excluir, oferece "Desfazer" por alguns segundos (o servidor guarda o registro por 15 min). */
 function aposExcluir(r, msg, aoMudar) {
   if (!r || !r.desfazer) { toast(msg); return; }
-  toastAcao(msg, 'Desfazer', async () => { const x = await __m_api.POST('/api/desfazer', { token: r.desfazer }); toast(x.mensagem || 'Restaurado.'); __m_api.carregarDominios(true); aoMudar && aoMudar(); });
+  toastAcao(msg, 'Desfazer', async () => { const x = await __m_api.POST('/api/desfazer', { token: r.desfazer }); toast(x.mensagem || 'Restaurado.'); if (!x.tabela || /cart|lote/.test(x.tabela)) __m_api.carregarDominios(true); aoMudar && aoMudar(); });   // V1.9: as listas do formulário só mudam se um cartão voltou
 }
 /** Mesmas regras do servidor para comparar descrições (sem acento, sem números e palavras como "compra", "pix", "parc"). */
 const PARAR_ = new Set('parc parcela de da do das dos em e com pg pag pagto pagamento compra pix transferencia transf enviado enviada recebido debito credito cartao ltda sa me eireli br www online loja no na para ao a o'.split(' '));
@@ -322,15 +413,21 @@ function ligarSugestao(desc, caixaCat, dom) {
  * V1.5: filtros de uma lista (texto, categoria, divisão e quem pagou), com o total do que está filtrado.
  * aoMudar() redesenha a lista; aplicar(itens) devolve os itens que passam.
  */
-function barraFiltro({ itens, campos = {}, perfil, aoMudar }) {
-  const txt = h('input', { type: 'search', placeholder: 'Filtrar por descrição…', 'aria-label': 'Filtrar por descrição', class: 'filtro-txt' });
-  const cats = [...new Set(itens.map(i => i.categoria || '').filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
-  const cat = h('select', { 'aria-label': 'Categoria' }, h('option', { value: '' }, 'Todas as categorias'), cats.map(c => h('option', { value: c }, c)), itens.some(i => !i.categoria) ? h('option', { value: '__sem' }, 'Sem categoria') : null);
-  const div = h('select', { 'aria-label': 'Divisão' }, h('option', { value: '' }, 'Todas as divisões'), h('option', { value: 'DIVIDIDO' }, 'Divididos'), h('option', { value: 'INDIVIDUAL' }, 'Individuais'), h('option', { value: 'OUTRO' }, 'Todo do outro'));
+function barraFiltro({ itens, campos = {}, perfil, aoMudar, guardar = {} }) {
+  // V1.9: "guardar" é um objeto da tela — o filtro continua o mesmo quando a lista se atualiza (ex.: depois de lançar algo)
+  const txt = h('input', { type: 'search', placeholder: 'Filtrar por descrição…', 'aria-label': 'Filtrar por descrição', class: 'filtro-txt', 'data-k': 'f-txt', value: guardar.txt || '' });
+  const cats = [...new Set(itens.map(i => i.categoria || '').filter(Boolean).concat(guardar.cat && guardar.cat !== '__sem' ? [guardar.cat] : []))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  const cat = h('select', { 'aria-label': 'Categoria', 'data-k': 'f-cat' }, h('option', { value: '' }, 'Todas as categorias'), cats.map(c => h('option', { value: c }, c)), itens.some(i => !i.categoria) || guardar.cat === '__sem' ? h('option', { value: '__sem' }, 'Sem categoria') : null);
+  const div = h('select', { 'aria-label': 'Divisão', 'data-k': 'f-div' }, h('option', { value: '' }, 'Todas as divisões'), h('option', { value: 'DIVIDIDO' }, 'Divididos'), h('option', { value: 'INDIVIDUAL' }, 'Individuais'), h('option', { value: 'OUTRO' }, 'Todo do outro'));
+  cat.value = guardar.cat || ''; div.value = guardar.div || '';
   const limparBt = h('button', { type: 'button', class: 'btn sec mini oculto', onclick: () => { txt.value = ''; cat.value = ''; div.value = ''; mudou(); } }, ico('x'), 'Limpar');
-  let t = null; const mudou = () => { limparBt.classList.toggle('oculto', !(txt.value || cat.value || div.value)); aoMudar(); };
+  // V1.9: no celular, categoria e divisão ficam atrás de "Filtros", que mostra quantos estão ativos
+  const btMais = h('button', { type: 'button', class: 'btn sec mini filtro-mais', 'data-k': 'f-mais', onclick: () => { guardar.aberta = !guardar.aberta; pintarMais(); } });
+  const pintarMais = () => { const n = (cat.value ? 1 : 0) + (div.value ? 1 : 0); btMais.replaceChildren(ico('filtro'), n ? 'Filtros · ' + n : 'Filtros'); btMais.classList.toggle('ativo', !!n); btMais.setAttribute('aria-expanded', String(!!guardar.aberta)); el.classList.toggle('aberta', !!guardar.aberta); };
+  let t = null; const mudou = () => { guardar.txt = txt.value; guardar.cat = cat.value; guardar.div = div.value; limparBt.classList.toggle('oculto', !(txt.value || cat.value || div.value)); pintarMais(); aoMudar(); };
   txt.addEventListener('input', () => { clearTimeout(t); t = setTimeout(mudou, 200); }); cat.addEventListener('change', mudou); div.addEventListener('change', mudou);
-  const el = h('div', { class: 'barra-filtro' }, ico('lupa'), txt, cats.length ? cat : null, campos.divisao === false ? null : div, limparBt);
+  const el = h('div', { class: 'barra-filtro' }, ico('lupa'), txt, btMais, h('div', { class: 'filtro-sel' }, cats.length ? cat : null, campos.divisao === false ? null : div), limparBt);
+  limparBt.classList.toggle('oculto', !(txt.value || cat.value || div.value)); pintarMais();
   const ativo = () => !!(txt.value || cat.value || div.value);
   const aplicar = l => {
     const tk = chaveDesc(txt.value), bruto = txt.value.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -345,10 +442,10 @@ function barraFiltro({ itens, campos = {}, perfil, aoMudar }) {
 }
 
 /** Janela modal. corpo: Node. botoes: [{texto, classe, onclick(fechar)}]. Devolve {fechar, el}. */
-function modal({ titulo, corpo, botoes = [], larga = false, aoFechar }) {
+function modal({ titulo, corpo, botoes = [], larga = false, aoFechar, enterSalva = true }) {
   const anterior = document.activeElement;
   const fundo = h('div', { class: 'modal-fundo', role: 'dialog', 'aria-modal': 'true', 'aria-label': titulo });
-  const fechar = () => { fundo.remove(); document.removeEventListener('keydown', esc); if (anterior && anterior.focus) anterior.focus(); if (aoFechar) aoFechar(); };
+  const fechar = () => { fundo.remove(); document.removeEventListener('keydown', esc); if (anterior && anterior.focus) anterior.focus({ preventScroll: true }); if (aoFechar) aoFechar(); };   // V1.9: devolver o foco não rola a tela
   // janela com formulário: clique fora NÃO fecha; Esc ou "X" com algo preenchido pede confirmação antes de descartar
   const formulario = !!(corpo && corpo.querySelector && corpo.querySelector('input:not([type=checkbox]):not([type=radio]),textarea,select'));
   let sujo = false;
@@ -357,12 +454,20 @@ function modal({ titulo, corpo, botoes = [], larga = false, aoFechar }) {
   const esc = e => { if (e.key === 'Escape' && noTopo()) { e.stopPropagation(); fecharPedindo(); } };
   document.addEventListener('keydown', esc);
   // botões da janela: enquanto a ação (ex.: Salvar) não termina, um novo clique no mesmo botão é ignorado
-  const rodape = botoes.length ? h('footer', {}, botoes.map(b => h('button', { class: 'btn ' + (b.classe || ''), type: 'button', onclick: ev => {
+  const rodape = botoes.length ? h('footer', {}, botoes.map(b => h('button', { class: 'btn ' + (b.classe || ''), type: 'button', 'data-atalho': b.atalho ? '1' : null, title: b.titulo || null, onclick: ev => {
     const btn = ev.currentTarget; if (btn.dataset.rodando) return;
     const r = b.onclick(fechar, ev); if (r && typeof r.then === 'function') { btn.dataset.rodando = '1'; r.then(() => {}, () => {}).then(() => { delete btn.dataset.rodando; }); }
   } }, b.texto))) : null;
   fundo.append(h('div', { class: 'modal' + (larga ? ' larga' : '') }, h('header', {}, h('h2', {}, titulo), h('button', { class: 'btn sec mini', type: 'button', 'aria-label': 'Fechar', onclick: fecharPedindo }, ico('x'))), h('div', { class: 'corpo' }, corpo), rodape));
   fundo.addEventListener('input', () => { sujo = true; }); fundo.addEventListener('change', () => { sujo = true; });
+  // V1.9: Enter num campo salva (o botão principal: o último que não é secundário nem de perigo); Ctrl/Shift+Enter usa o marcado com "atalho"
+  if (formulario && enterSalva && rodape) fundo.addEventListener('keydown', e => {
+    if (e.key !== 'Enter' || e.defaultPrevented || e.isComposing || !noTopo()) return; const t = e.target;
+    if (!t || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.tagName === 'BUTTON' || (t.tagName === 'INPUT' && /^(checkbox|radio|file|button|submit)$/.test(t.type))) return;
+    const bts = [...rodape.querySelectorAll('button')], atalho = (e.ctrlKey || e.shiftKey || e.metaKey) ? bts.find(b => b.dataset.atalho) : null;
+    const alvo = atalho || [...bts].reverse().find(b => !b.classList.contains('sec') && !b.classList.contains('perigo')); if (!alvo || alvo.disabled) return;
+    e.preventDefault(); alvo.click();
+  });
   const aberto = Date.now();
   fundo.addEventListener('mousedown', e => {
     if (e.target !== fundo) return;
@@ -372,7 +477,7 @@ function modal({ titulo, corpo, botoes = [], larga = false, aoFechar }) {
   });
   document.body.append(fundo); const foco = fundo.querySelector('.corpo input:not([type=hidden]):not([type=checkbox]):not([type=file]),.corpo select,.corpo textarea') || fundo.querySelector('footer .btn');
   if (foco) setTimeout(() => { if (!fundo.contains(document.activeElement)) foco.focus(); }, 30); // não rouba o foco de quem já começou a digitar
-  return { fechar, el: fundo };
+  return { fechar, el: fundo, marcarLimpo: () => { sujo = false; } };
 }
 function confirmar(titulo, texto, rotulo = 'Confirmar', perigo = false) {
   return new Promise(res => { let feito = false; const fim = v => { if (!feito) { feito = true; res(v); } };
@@ -394,16 +499,163 @@ function segmentos(opcoes, valor, aoMudar) {
  * e as outras aparecem como "rótulo: valor", sem rolagem lateral.
  */
 const PRINCIPAIS = ['Descrição', 'Gasto', 'Compra', 'Mês', 'Ação', 'Ganho'];
-function tabela(colunas, linhas, { vazio = 'Nada a mostrar.', rodape, aoClicar } = {}) {
+/**
+ * V1.9: chave (data-id da linha, para destacar o que acabou de ser salvo); grupo { de(l), titulo(chave, itens), total(itens) } — uma
+ * faixa por grupo (ex.: por dia, com o total do dia); resumo(l) — no celular a linha vira só isto (descrição e valor em destaque e,
+ * embaixo, o resto em letra menor) no lugar de "rótulo: valor" coluna por coluna.
+ */
+function tabela(colunas, linhas, { vazio = 'Nada a mostrar.', rodape, aoClicar, chave = l => l && l.id, grupo, resumo } = {}) {
   if (!linhas.length) return h('div', { class: 'vazio' }, vazio);
   const ip = Math.max(0, colunas.findIndex(c => c.principal || PRINCIPAIS.includes(c.titulo)));
   const cls = (c, i) => (c.num ? 'num ' : '') + (i === ip ? 'principal ' : '') + (!c.titulo ? 'sem-rot ' : '') + (c.classe || '');
-  return h('div', { class: 'tabela-wrap cm' }, h('table', { class: 't' },
+  const linha = l => h('tr', { class: aoClicar ? 'clicavel' : '', 'data-id': chave(l) || null, onclick: aoClicar ? ev => { if (ev.target.closest('button,input,label,select,a')) return; aoClicar(l); } : null },
+    colunas.map((c, i) => h('td', { class: cls(c, i), 'data-r': c.titulo || '' }, c.f ? c.f(l) : l[c.k] ?? '')), resumo ? h('td', { class: 'resumo-cel', colspan: colunas.length }, resumo(l)) : null);
+  let corpo;
+  if (grupo) {
+    const gs = []; linhas.forEach(l => { const k = grupo.de(l), u = gs[gs.length - 1]; if (u && u.k === k) u.itens.push(l); else gs.push({ k, itens: [l] }); });
+    corpo = gs.map(g => [h('tr', { class: 'grupo' }, h('td', { colspan: colunas.length }, h('div', { class: 'grupo-cab' }, h('span', {}, grupo.titulo(g.k, g.itens)), grupo.total ? h('span', { class: 'grupo-tot' }, grupo.total(g.itens)) : null))), g.itens.map(linha)]);
+  } else corpo = linhas.map(linha);
+  return h('div', { class: 'tabela-wrap cm' + (resumo ? ' com-resumo' : '') }, h('table', { class: 't' },
     h('thead', {}, h('tr', {}, colunas.map(c => h('th', { class: c.num ? 'num' : '' }, c.titulo)))),
-    h('tbody', {}, linhas.map(l => h('tr', { class: aoClicar ? 'clicavel' : '', onclick: aoClicar ? ev => { if (ev.target.closest('button,input,label,select,a')) return; aoClicar(l); } : null }, colunas.map((c, i) => h('td', { class: cls(c, i), 'data-r': c.titulo || '' }, c.f ? c.f(l) : l[c.k] ?? ''))))),
+    h('tbody', {}, corpo),
     rodape ? h('tfoot', {}, h('tr', {}, rodape.map((t, i) => h('td', { class: (colunas[i] && colunas[i].num ? 'num' : '') + (t === '' || t == null ? ' vazio-cel' : '') }, t)))) : null));
 }
-function cabPagina(titulo, texto, direita) { return h('div', { class: 'cab-pagina' }, h('div', {}, h('h1', {}, titulo), texto ? h('p', {}, texto) : null), direita || null); }
+/** V1.9: "Hoje", "Ontem" ou "sex, 05/12" — título dos grupos por dia. */
+const SEMANA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+function rotuloDia(d) {
+  if (!d) return 'Sem data'; const hj = hoje(), ont = new Date(Date.parse(hj + 'T12:00:00Z') - 864e5).toISOString().slice(0, 10);
+  if (d === hj) return 'Hoje'; if (d === ont) return 'Ontem';
+  return SEMANA[new Date(d + 'T12:00:00Z').getUTCDay()] + ', ' + d.slice(8, 10) + '/' + d.slice(5, 7) + (d.slice(0, 4) !== hj.slice(0, 4) ? '/' + d.slice(0, 4) : '');
+}
+/**
+ * Cabeçalho da tela. V1.9: no celular o texto explicativo vira um ⓘ (toque para ler) e os botões secundários vão para um "⋯",
+ * deixando numa linha só o mês, a ação principal e o ⋯.
+ */
+function cabPagina(titulo, texto, direita) {
+  const el = h('div', { class: 'cab-pagina' + (texto ? ' com-texto' : '') });
+  const info = texto ? h('button', { type: 'button', class: 'btn-info', 'aria-label': 'O que é esta tela', title: 'O que é esta tela', 'aria-expanded': 'false', onclick: () => { const a = el.classList.toggle('info-aberta'); info.setAttribute('aria-expanded', String(a)); } }, ico('info')) : null;
+  if (direita && direita.classList && direita.classList.contains('acoes-linha')) comMais(direita);
+  el.append(h('div', {}, h('h1', {}, titulo, info), texto ? h('p', {}, texto) : null), direita || null); return el;
+}
+/** V1.9: no celular, os botões secundários (.btn.sec) de uma linha de ações vão para um menu "⋯". No computador nada muda. */
+function comMais(linha) {
+  linha.classList.add('com-mais');
+  const bt = h('button', { type: 'button', class: 'btn sec mais-acoes', 'aria-label': 'Mais ações', title: 'Mais ações', onclick: () => {
+    const outros = [...linha.querySelectorAll(':scope > .btn.sec:not(.mais-acoes)')].filter(b => !b.disabled); if (!outros.length) return;
+    menuAcoes(outros.map(b => ({ rotulo: b.textContent.trim() || b.title, icone: b.querySelector('svg') ? b.querySelector('svg').cloneNode(true) : null, acao: () => b.click() })), bt);
+  } }, ico('pontos'));
+  linha.append(bt); return linha;
+}
+/** Menu simples (folha que sobe do rodapé no celular). itens: [{ rotulo, icone, acao }]. */
+function menuAcoes(itens, origem) {
+  const fechar = () => { fundo.remove(); document.removeEventListener('keydown', esc, true); if (origem && origem.focus) origem.focus(); };
+  const esc = e => { if (e.key === 'Escape') { e.stopPropagation(); fechar(); } };
+  const fundo = h('div', { class: 'menu-fundo', onclick: e => { if (e.target === fundo) fechar(); } },
+    h('div', { class: 'menu-folha', role: 'menu' }, itens.map(it => h('button', { type: 'button', role: 'menuitem', class: 'menu-item', onclick: () => { fechar(); it.acao(); } }, it.icone || null, h('span', {}, it.rotulo))),
+      h('button', { type: 'button', class: 'menu-item cancelar', onclick: fechar }, 'Cancelar')));
+  document.addEventListener('keydown', esc, true); document.body.append(fundo); const p = fundo.querySelector('.menu-item'); if (p) p.focus();
+}
+/**
+ * V1.9: troca o conteúdo de uma parte da tela sem "piscar": a rolagem não pula e quem estava digitando num filtro continua
+ * digitando (o foco volta para o campo equivalente, marcado com data-k).
+ */
+// enquanto as partes da tela são trocadas (várias seguidas), a página guarda a altura e a rolagem de antes — solta no quadro seguinte
+let trava = null;
+function segurarPagina() {
+  if (trava) return trava; const b = document.body; trava = { y: window.scrollY, h: b.style.minHeight };
+  b.style.minHeight = document.documentElement.scrollHeight + 'px';
+  requestAnimationFrame(() => { const t = trava; trava = null; b.style.minHeight = t.h; });
+  return trava;
+}
+function trocar(alvo, ...nos) {
+  const { y } = segurarPagina(), ae = document.activeElement, k = ae && alvo.contains(ae) && ae.dataset ? ae.dataset.k : null;
+  let ini = null, fim = null; if (k) { try { ini = ae.selectionStart; fim = ae.selectionEnd; } catch (_) {} }
+  alvo.replaceChildren(...[].concat(...nos).filter(x => x != null && x !== false && x !== ''));
+  if (k) { const el = alvo.querySelector('[data-k="' + k + '"]'); if (el) { el.focus({ preventScroll: true }); try { if (ini != null) el.setSelectionRange(ini, fim); } catch (_) {} } }
+  if (Math.abs(window.scrollY - y) > 2) window.scrollTo(0, y);
+  // o que acabou de ser salvo aparece realçado assim que a lista nova é desenhada
+  if (estado.destaque && estado.destaque.ate > Date.now() && destacar(estado.destaque.id, alvo)) estado.destaque = null;
+  return alvo;
+}
+/** V1.9: data com atalhos "Hoje · Ontem · Anteontem" (o calendário continua no campo). */
+function campoData(input) {
+  const dia = n => new Date(Date.parse(hoje() + 'T12:00:00Z') - n * 864e5).toISOString().slice(0, 10);
+  const chips = [['Hoje', 0], ['Ontem', 1], ['Anteontem', 2]].map(([r, n]) => h('button', { type: 'button', class: 'chip-data', 'data-v': dia(n), onclick: () => {
+    input.value = dia(n); input.dispatchEvent(new Event('input', { bubbles: true })); input.dispatchEvent(new Event('change', { bubbles: true })); } }, r));
+  const pintar = () => chips.forEach(c => c.classList.toggle('ativo', c.dataset.v === input.value));
+  input.addEventListener('change', pintar); input.addEventListener('input', pintar); pintar();
+  return h('div', { class: 'campo-data' }, input, h('div', { class: 'atalhos-data' }, chips));
+}
+// ---------- V1.9: completar pela descrição ----------
+// O histórico é só do que VOCÊ lançou (o servidor não manda nada do outro). Carrega uma vez; cada lançamento novo entra na hora.
+let historico = null, historicoPend = null;
+const normH = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
+function carregarHistorico() {
+  if (historico) return Promise.resolve(historico);
+  if (!historicoPend) historicoPend = __m_api.GET('/api/historico-desc').then(r => (historico = (r && r.itens) || [])).catch(() => []).finally(() => { historicoPend = null; });
+  return historicoPend;
+}
+/** Acrescenta (ou sobe para o topo) uma descrição que acabou de ser lançada. item: { d, t: 'P'|'C', cat, div, forma|car, parc, valor, data } */
+function lembrarDescricao(item) {
+  if (!historico || !item || !item.d) return; const k = normH(item.d), i = historico.findIndex(x => x.t === item.t && normH(x.d) === k), ant = i >= 0 ? historico.splice(i, 1)[0] : null;
+  historico.unshift({ d: item.d, t: item.t, cat: item.cat || '', div: item.div, forma: item.forma, car: item.car, parc: item.parc, n: (ant ? ant.n : 0) + 1, u: item.data || hoje(),
+    v: ant && Number(ant.vu) === Number(item.valor) && item.valor > 0 ? Number(item.valor) : null, vu: Number(item.valor) || 0 });
+}
+function procurarHistorico(txt, tipo) {
+  const q = normH(txt); if (q.length < 2 || !historico) return []; const tk = q.split(' ');
+  return historico.map(x => { const d = normH(x.d), pal = d.split(' '); if (!(d.includes(q) || tk.every(t => pal.some(p => p.startsWith(t))))) return null;
+    return { x, p: (x.t === tipo ? 0 : 100) + (d.startsWith(q) ? 0 : 10) - Math.min(9, x.n) }; })
+    .filter(Boolean).sort((a, b) => a.p - b.p).map(o => o.x).filter((x, i, a) => a.findIndex(y => normH(y.d) === normH(x.d)) === i).slice(0, 5);
+}
+/**
+ * Lista de sugestões debaixo do campo de descrição. ↑/↓ escolhem, Enter confirma a escolhida (sem escolher, o Enter salva), Esc fecha.
+ * aoEscolher(item) preenche o resto do formulário.
+ */
+function ligarAutocompletar(input, tipo, aoEscolher) {
+  carregarHistorico();
+  const lista = h('ul', { class: 'autocompletar oculto', role: 'listbox' }); let itens = [], ativo = -1, fechadoAte = '';
+  const fechar = () => { lista.classList.add('oculto'); ativo = -1; input.setAttribute('aria-expanded', 'false'); };
+  const marcar = () => [...lista.children].forEach((li, i) => { li.classList.toggle('ativo', i === ativo); li.setAttribute('aria-selected', String(i === ativo)); });
+  const escolher = i => { const x = itens[i]; if (!x) return; fechadoAte = x.d; input.value = x.d; fechar(); aoEscolher(x); input.dispatchEvent(new Event('change', { bubbles: true })); };
+  const abrir = () => {
+    if (input.value === fechadoAte) return; itens = procurarHistorico(input.value, tipo).filter(x => normH(x.d) !== normH(input.value) || x.v);
+    if (!itens.length) return fechar();
+    lista.replaceChildren(...itens.map((x, i) => h('li', { role: 'option', onmousedown: e => { e.preventDefault(); escolher(i); } },
+      h('b', {}, x.d), h('small', {}, [x.cat, { DIVIDIDO: 'dividido', INDIVIDUAL: 'só seu', OUTRO: 'todo do outro' }[x.div], x.t !== tipo ? (x.t === 'C' ? 'no cartão' : 'no pix') : '', x.v ? brlU(x.v) : ''].filter(Boolean).join(' · ')))));
+    ativo = -1; marcar(); lista.classList.remove('oculto'); input.setAttribute('aria-expanded', 'true');
+  };
+  const brlU = v => 'R$ ' + Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  input.setAttribute('autocomplete', 'off'); input.setAttribute('aria-autocomplete', 'list');
+  input.addEventListener('input', () => { fechadoAte = ''; if (historico) abrir(); else carregarHistorico().then(() => { if (document.activeElement === input) abrir(); }); });
+  input.addEventListener('keydown', e => {
+    if (lista.classList.contains('oculto')) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); let a = ativo + (e.key === 'ArrowDown' ? 1 : -1); if (a >= itens.length) a = -1; if (a < -1) a = itens.length - 1; ativo = a; marcar(); }
+    else if (e.key === 'Enter' && ativo >= 0) { e.preventDefault(); e.stopPropagation(); escolher(ativo); }
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); fechadoAte = input.value; fechar(); }
+  });
+  input.addEventListener('blur', () => setTimeout(fechar, 120));
+  return h('div', { class: 'ac-caixa' }, input, lista);
+}
+/**
+ * V1.9: depois de salvar, diz onde o lançamento entrou. Se ele aparece na tela aberta, fica realçado; se não (outro mês, outra
+ * fatura, outra tela), o aviso traz "Ver", que abre a tela certa já com ele realçado.
+ */
+async function avisoSalvo(msg, { id, ver } = {}, esperar) {
+  if (id) estado.destaque = { id, ate: Date.now() + 4000 };
+  try { await Promise.race([Promise.resolve(esperar), new Promise(r => setTimeout(r, 2500))]); } catch (_) {}
+  const naTela = !(estado.destaque && estado.destaque.id === id) || destacar(id, document.getElementById('conteudo'));
+  if (naTela && estado.destaque && estado.destaque.id === id) estado.destaque = null;
+  if (!naTela && ver) { estado.destaque = null; toastAcao(msg, 'Ver', () => { estado.destaque = { id, ate: Date.now() + 8000 }; ver(); }, 8000); }
+  else toast(msg);
+}
+/** V1.9: realça a linha que acabou de ser salva (e rola até ela se estiver fora da vista). Devolve true se achou. */
+function destacar(id, onde) {
+  if (!id) return false; const raiz = onde || document;
+  const el = [...raiz.querySelectorAll('[data-id="' + String(id).replace(/"/g, '') + '"]')].find(x => x.offsetParent !== null); if (!el) return false;
+  el.classList.remove('realce'); void el.offsetWidth; el.classList.add('realce'); setTimeout(() => el.classList.remove('realce'), 2600);
+  const r = el.getBoundingClientRect(); if (r.top < 70 || r.bottom > innerHeight - 90) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  return true;
+}
 
 /** Seletor de mês ‹ Novembro de 2026 › (lembra o mês escolhido entre as telas). */
 function seletorMes(aoMudar, inicial) {
@@ -431,6 +683,6 @@ function campoCategoria(dom, valor) {
   const id = 'cats-' + Math.random().toString(36).slice(2, 8);
   return h('div', {}, h('input', { type: 'text', list: id, value: valor || '', maxlength: 40, placeholder: 'ex.: Mercado' }), h('datalist', { id }, dom.categorias.map(c => h('option', { value: c }))));
 }
-return { toast, toastAcao, aposExcluir, ligarSugestao, sugerirCategoria, chaveDesc, barraFiltro, modal, confirmar, campo, select, segmentos, tabela, cabPagina, seletorMes, chipDivisao, chipForma, FORMAS, opcoesDivisao, campoCategoria };
+return { campoData, ligarAutocompletar, lembrarDescricao, avisoSalvo, rotuloDia, comMais, menuAcoes, trocar, destacar, toast, toastAcao, aposExcluir, ligarSugestao, sugerirCategoria, chaveDesc, barraFiltro, modal, confirmar, campo, select, segmentos, tabela, cabPagina, seletorMes, chipDivisao, chipForma, FORMAS, opcoesDivisao, campoCategoria };
 })();
 </script>

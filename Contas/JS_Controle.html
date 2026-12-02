@@ -42,8 +42,8 @@ return { render };
 
 const __m_pages_vencimentos = (() => {
 const { h, limpar, brl, fmtData, rotuloMes, primeiroNome, ico } = __m_util;
-const { GET, PUT } = __m_api;
-const { cabPagina, seletorMes, toast, tabela } = __m_ui;
+const { GET, PUT, lerTela, estado } = __m_api;
+const { cabPagina, seletorMes, toast, tabela, trocar } = __m_ui;
 const SEMANA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 const ROT = { pago: 'pago', atrasado: 'atrasado', hoje: 'vence hoje', a_vencer: 'a vencer', recebido: 'recebido', a_receber: 'a receber' };
 async function render(alvo, { perfil, query, ir }) {
@@ -56,10 +56,15 @@ async function render(alvo, { perfil, query, ir }) {
       toast(x.pago ? 'Marcado como não pago.' : 'Marcado como pago.'); recarregar();
     } catch (e) { toast(e.message, true); }
   }
-  async function carregar(mes) {
-    limpar(corpo).append(h('p', { class: 'carregando' }, 'Carregando…'));
-    const r = await GET('/api/vencimentos?mes=' + mes); if (sel.valor() !== mes) return;
-    const recarregar = () => carregar(mes), saidas = r.itens.filter(x => !x.entrada || x.tipo === 'ACERTO');
+  // V1.9: memória + conferência por trás; marcar como pago atualiza no lugar
+  let seq = 0; estado.atualizarTela = () => carregar(sel.valor(), true);
+  function carregar(mes, silencioso) {
+    const n = ++seq, vivo = () => n === seq && corpo.isConnected;
+    return lerTela(['/api/vencimentos?mes=' + mes], ([r]) => pintar(r, mes), { vivo, vizinhos: true, carregando: silencioso ? null : () => trocar(corpo, h('p', { class: 'carregando' }, 'Carregando…')) })
+      .catch(e => { if (vivo()) trocar(corpo, h('div', { class: 'aviso erro' }, e.message)); });
+  }
+  function pintar(r, mes) {
+    const recarregar = () => carregar(mes, true), saidas = r.itens.filter(x => !x.entrada || x.tipo === 'ACERTO');
     const botao = x => (x.tipo === 'FATURA' || x.tipo === 'FIXO') ? h('button', { class: 'btn mini ' + (x.pago ? 'sec' : ''), type: 'button', onclick: ev => { ev.stopPropagation(); marcar(x, recarregar); } }, ico(x.pago ? 'x' : 'ok'), x.pago ? 'Desmarcar' : 'Paguei')
       : x.tipo === 'ACERTO' ? h('button', { class: 'btn sec mini', type: 'button', onclick: () => ir('acerto', { mes }) }, 'Ver acerto') : null;
     // calendário (no computador); no celular fica só a lista
@@ -72,7 +77,7 @@ async function render(alvo, { perfil, query, ir }) {
         its.slice(0, 3).map(x => h('div', { class: 'cal-item ' + (x.entrada ? 'entrada' : x.pago ? 'pago' : x.situacao), title: x.descricao + ' · ' + brl(x.valor) + ' · ' + ROT[x.situacao] }, (x.entrada ? '+' : '') + brl(x.valor).replace('R$ ', ''), h('span', {}, ' ' + x.descricao.replace(/^Fatura /, '')))),
         its.length > 3 ? h('div', { class: 'cal-mais' }, '+' + (its.length - 3)) : null));
     }
-    limpar(corpo).append(...[   // (filter: o append nativo escreveria "null")
+    trocar(corpo, ...[
       r.fechado ? h('div', { class: 'aviso info' }, ico('cadeado'), ` ${rotuloMes(mes)} foi fechado por ${primeiroNome(r.fechado.por_nome)}. Marcar como pago continua liberado.`) : null,
       h('div', { class: 'kpis' },
         h('div', { class: 'kpi ' + (r.totais.atrasado > 0 ? 'vermelho' : '') }, h('div', { class: 'r' }, 'A pagar'), h('div', { class: 'v' }, brl(r.totais.a_pagar)), h('div', { class: 'd' }, r.totais.n_atrasados ? r.totais.n_atrasados + ' atrasado(s): ' + brl(r.totais.atrasado) : 'nada atrasado')),
@@ -94,14 +99,18 @@ return { render };
 
 const __m_pages_categorias = (() => {
 const { h, limpar, ico } = __m_util;
-const { GET, POST, carregarDominios } = __m_api;
-const { cabPagina, tabela, modal, toast, campo, confirmar } = __m_ui;
+const { GET, POST, carregarDominios, lerTela, estado } = __m_api;
+const { cabPagina, tabela, modal, toast, campo, confirmar, trocar } = __m_ui;
 async function render(alvo) {
   const corpo = h('div', {});
   alvo.append(cabPagina('Categorias', 'Organize as categorias: corrija nomes e junte as repetidas (ex.: "Supermercado" e "Mercado"). Vale para todos os lançamentos, gastos fixos e limites.'), corpo);
-  async function carregar() {
-    limpar(corpo).append(h('p', { class: 'carregando' }, 'Carregando…'));
-    const r = await GET('/api/categorias');
+  let seq = 0; estado.atualizarTela = () => carregar(true);   // V1.9
+  function carregar(silencioso) {
+    const n = ++seq, vivo = () => n === seq && corpo.isConnected;
+    return lerTela(['/api/categorias'], ([r]) => pintar(r), { vivo, carregando: silencioso ? null : () => trocar(corpo, h('p', { class: 'carregando' }, 'Carregando…')) })
+      .catch(e => { if (vivo()) trocar(corpo, h('div', { class: 'aviso erro' }, e.message)); });
+  }
+  function pintar(r) {
     const renomear = (de, sugestao) => {
       const para = h('input', { type: 'text', maxlength: 40, value: sugestao || de, list: 'cats-ren' }), msg = h('div', { class: 'erro-txt', role: 'alert' });
       modal({ titulo: 'Renomear ou juntar "' + de + '"', corpo: h('div', {}, campo('Novo nome', h('div', {}, para, h('datalist', { id: 'cats-ren' }, r.itens.filter(x => x.nome !== de).map(x => h('option', { value: x.nome })))), { dica: 'Escolha o nome de outra categoria para juntar as duas.' }), msg),
@@ -111,7 +120,7 @@ async function render(alvo) {
           if (destino && !(await confirmar('Juntar categorias?', `Os lançamentos de "${de}" passam para "${destino.nome}". Se vocês tiverem limite nas duas, fica o de "${destino.nome}".`, 'Juntar'))) return;
           try { const x = await POST('/api/categorias/renomear', { de, para: destino ? destino.nome : para.value }); c(); toast(x.total + ' registro(s) atualizado(s).'); await carregarDominios(true); carregar(); } catch (e) { msg.textContent = e.message; } } }] });
     };
-    limpar(corpo).append(...[
+    trocar(corpo, ...[
       r.parecidas.length ? h('div', { class: 'painel' }, h('h2', {}, 'Parecem ser a mesma'), h('p', { class: 'sub' }, 'Nomes parecidos espalham os totais nos gráficos e nos limites. Junte se forem a mesma coisa.'),
         h('div', { class: 'linhas' }, r.parecidas.map(([a, b]) => [h('span', {}, `"${a}" e "${b}"`), h('span', {}, h('button', { class: 'btn sec mini', type: 'button', onclick: () => renomear(b, a) }, 'Juntar em "' + a + '"'), ' ', h('button', { class: 'btn sec mini', type: 'button', onclick: () => renomear(a, b) }, 'Juntar em "' + b + '"'))]))) : null,
       h('div', { class: 'painel' }, h('h2', {}, 'Todas as categorias'), r.sem_categoria ? h('p', { class: 'sub' }, r.sem_categoria + ' lançamento(s) sem categoria — a categoria sugerida aparece sozinha nos próximos lançamentos.') : null,

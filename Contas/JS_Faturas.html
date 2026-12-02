@@ -1,8 +1,9 @@
 <script>/* pages/faturas */
 const __m_pages_faturas = (() => {
 const { h, limpar, brl, fmtData, fmtDataCurta, rotuloMes, rotuloMesCurto, somarMeses, hoje, lerValor, valorEdicao, primeiroNome, ico } = __m_util;
-const { GET, POST, PUT, DEL, estado, carregarDominios, lerArquivoBase64 } = __m_api;
-const { cabPagina, seletorMes, tabela, modal, confirmar, toast, campo, select, segmentos, chipDivisao, opcoesDivisao, campoCategoria, aposExcluir, ligarSugestao, barraFiltro } = __m_ui;
+const { GET, POST, PUT, DEL, estado, carregarDominios, lerArquivoBase64, lerTela } = __m_api;
+const { cabPagina, seletorMes, tabela, modal, confirmar, toast, campo, select, segmentos, chipDivisao, opcoesDivisao, campoCategoria, aposExcluir, ligarSugestao, barraFiltro,
+  trocar, rotuloDia, campoData, ligarAutocompletar, lembrarDescricao, avisoSalvo, comMais, menuAcoes } = __m_ui;
 
 /** Mesma regra do servidor (03_Regras.js): fatura = mês de vencimento; compra no dia do fechamento ou depois vai para a fatura seguinte. */
 function faturaSugerida(cartao, data) {
@@ -67,12 +68,14 @@ async function formCompra(perfil, compra, aoSalvar, cartaoInicial) {
   const dom = await carregarDominios();
   const meus = dom.cartoes.filter(c => c.titular === perfil.email && (c.ativo === 1 || (compra && c.id === compra.cartao_id)));
   if (!meus.length) { toast('Cadastre primeiro um cartão seu (Cartões e faturas → Meus cartões).', true); return gerenciarCartoes(perfil, dom, aoSalvar); }
-  const modelo = !!(compra && compra._modelo), novo = !compra || modelo; compra = compra || { data_compra: hoje(), parcelas: 1, divisao: 'DIVIDIDO', cartao_id: (meus.find(c => c.id === cartaoInicial) || meus[0]).id };   // V1.5: _modelo = "lançar de novo"
+  // V1.9: sem cartão escolhido, vem o último que você usou neste aparelho
+  let ultimo = ''; try { ultimo = localStorage.getItem('gf_ult_cartao') || ''; } catch (_) {}
+  const modelo = !!(compra && compra._modelo), novo = !compra || modelo; compra = compra || { data_compra: hoje(), parcelas: 1, divisao: 'DIVIDIDO', cartao_id: (meus.find(c => c.id === cartaoInicial) || meus.find(c => c.id === ultimo) || meus[0]).id };   // V1.5: _modelo = "lançar de novo"
   if (modelo && !meus.some(c => c.id === compra.cartao_id)) compra.cartao_id = meus[0].id;
   const cartao = select(meus.map(c => ({ value: c.id, label: c.rotulo })), compra.cartao_id, {}, null);
   const desc = h('input', { type: 'text', value: compra.descricao || '', maxlength: 120, placeholder: 'ex.: Supermercado, Geladeira…' });
   const data = h('input', { type: 'date', value: compra.data_compra || hoje() });
-  const valor = h('input', { type: 'text', inputmode: 'decimal', value: compra.valor_total != null && compra.valor_total !== '' ? valorEdicao(compra.valor_total) : '', placeholder: '0,00' });
+  const valor = h('input', { type: 'text', inputmode: 'decimal', value: compra.valor_total != null && compra.valor_total !== '' ? valorEdicao(compra.valor_total) : '', placeholder: '0,00', title: 'Dá para fazer conta: 45,90+12' });
   const nParc = select(OPC_PARCELAS, compra.parcelas || 1, {}, null);
   const vParc = h('input', { type: 'text', inputmode: 'decimal', value: compra.valor_total != null && compra.valor_total !== '' ? valorEdicao(Math.round(compra.valor_total * 100 / (compra.parcelas || 1)) / 100) : '', placeholder: '0,00' });
   let fonte = 'parcela'; // o último campo digitado (parcela ou total) manda no cálculo do outro
@@ -108,19 +111,54 @@ async function formCompra(perfil, compra, aoSalvar, cartaoInicial) {
   [cartao, data, valor].forEach(el => el.addEventListener('input', atualizar)); [cartao, data].forEach(el => el.addEventListener('change', atualizar));
   fatura.addEventListener('change', () => { faturaManual = true; atualizar(); });
   const restaurar = h('button', { type: 'button', class: 'btn sec mini', style: { marginTop: '6px' }, onclick: () => { faturaManual = false; atualizar(); } }, 'Usar a sugerida');
+  // V1.9: o valor da parcela só aparece quando há parcelas
+  const caixaVParc = campo('Valor da parcela (R$)', vParc, { dica: 'Digite a parcela e o total é calculado (parcela × nº de parcelas).' });
+  const mostrarVParc = () => { caixaVParc.style.display = (Number(nParc.value) || 1) > 1 ? '' : 'none'; };
+  nParc.addEventListener('change', mostrarVParc); mostrarVParc();
+  // V1.9: completar pela descrição — categoria, divisão e cartão do que você costuma lançar com esse nome
+  const caixaDesc = ligarAutocompletar(desc, 'C', x => {
+    const ci = cat.querySelector('input'); if (x.cat) { ci.value = x.cat; ci.dispatchEvent(new Event('input', { bubbles: true })); }
+    if (x.div && (x.div !== 'OUTRO' || perfil.parceiro)) divisao.definir(x.div);
+    if (x.t === 'C' && x.car && meus.some(c => c.id === x.car)) { cartao.value = x.car; cartao.dispatchEvent(new Event('change', { bubbles: true })); }
+    if (x.v && !(lerValor(valor.value) > 0)) { valor.value = valorEdicao(x.v); fonte = 'total'; calcular(); }
+    atualizar(); setTimeout(() => { valor.focus(); try { valor.select(); } catch (_) {} }, 0);
+  });
+  // V1.9: o que se usa pouco fica em "Mais opções" (abre sozinho quando a compra já tem esses dados)
+  const sugerida0 = faturaSugerida(meus.find(c => c.id === compra.cartao_id) || meus[0], compra.data_compra || hoje());
+  const mais = h('details', { class: 'mais-opcoes', open: !novo && (!!compra.obs || !!compra.terceiro || (!!compra.primeira_fatura && compra.primeira_fatura !== sugerida0)) },
+    h('summary', {}, 'Mais opções', h('span', { class: 'dica' }, ' — fatura diferente, observação, alguém de fora paga')),
+    h('div', { class: 'form-grade' }, campo('1ª parcela na fatura de', fatura, { dica: h('div', {}, h('div', { class: 'dica' }, 'Calculada pelo dia de fechamento do cartão; altere se o banco lançou em outra fatura.'), restaurar) }), campo('Observação', obs)),
+    blocoTerceiro);
   atualizar();
-  modal({ titulo: modelo ? 'Lançar de novo' : novo ? 'Nova compra no cartão' : 'Editar compra', corpo: h('div', {},
-    h('div', { class: 'form-grade' }, campo('Cartão', cartao, { obrig: true }), campo('Data da compra', data, { obrig: true }),
-      campo('Descrição', desc, { obrig: true, classe: 'cheia' }), campo('Parcelas', nParc, { obrig: true }), campo('Valor da parcela (R$)', vParc, { dica: 'Digite a parcela e o total é calculado (parcela × nº de parcelas).' }),
-      campo('Valor total (R$)', valor, { obrig: true, dica: 'Ou digite o total e a parcela é calculada. Estorno: valor negativo.' }),
-      campo('1ª parcela na fatura de', fatura, { dica: h('div', {}, h('div', { class: 'dica' }, 'Calculada pelo dia de fechamento do cartão; altere se o banco lançou em outra fatura.'), restaurar) }), campo('Categoria', cat)),
-    infoParc, campo('Como dividir', divisao.el, { obrig: true }), blocoTerceiro, campo('Observação', obs), msg),
-    botoes: [{ texto: 'Cancelar', classe: 'sec', onclick: c => c() }, { texto: 'Salvar', onclick: async c => {
-      msg.textContent = ''; const v = lerValor(valor.value); if (isNaN(v) || !v) { msg.textContent = 'Informe o valor total.'; return; }
-      const corpo = { cartao_id: cartao.value, descricao: desc.value, data_compra: data.value, valor_total: v, parcelas: Number(nParc.value), primeira_fatura: fatura.value, divisao: divisao.valor(), categoria: cat.querySelector('input').value, obs: obs.value,
-        terceiro: tChk.checked ? tNome.value.trim() : '', terceiro_valor: tChk.checked ? lerValor(tValor.value) || 0 : 0 };
-      if (tChk.checked && (!corpo.terceiro || !(corpo.terceiro_valor > 0))) { msg.textContent = 'Informe quem paga e quanto (ou desmarque “Alguém de fora paga”).'; return; }
-      try { const r = novo ? await POST('/api/compras', corpo) : await PUT('/api/compras/' + compra.id, corpo); c(); toast(novo ? 'Compra lançada.' : 'Compra atualizada.'); carregarDominios(true); aoSalvar && aoSalvar(r); } catch (e) { msg.textContent = e.message; } } }] });
+  const feitos = h('div', { class: 'feitos', 'aria-live': 'polite' });
+  const salvar = async (fechar, eOutro) => {
+    msg.textContent = ''; const v = lerValor(valor.value); if (isNaN(v) || !v) { msg.textContent = 'Informe o valor total.'; valor.focus(); return; }
+    const corpo = { cartao_id: cartao.value, descricao: desc.value, data_compra: data.value, valor_total: v, parcelas: Number(nParc.value), primeira_fatura: fatura.value, divisao: divisao.valor(), categoria: cat.querySelector('input').value, obs: obs.value,
+      terceiro: tChk.checked ? tNome.value.trim() : '', terceiro_valor: tChk.checked ? lerValor(tValor.value) || 0 : 0 };
+    if (tChk.checked && (!corpo.terceiro || !(corpo.terceiro_valor > 0))) { msg.textContent = 'Informe quem paga e quanto (ou desmarque “Alguém de fora paga”).'; mais.open = true; return; }
+    let r; try { r = novo ? await POST('/api/compras', corpo) : await PUT('/api/compras/' + compra.id, corpo); } catch (e) { msg.textContent = e.message; return; }
+    try { localStorage.setItem('gf_ult_cartao', corpo.cartao_id); } catch (_) {}
+    lembrarDescricao({ d: corpo.descricao.trim(), t: 'C', cat: corpo.categoria, div: corpo.divisao, car: corpo.cartao_id, parc: corpo.parcelas, valor: v, data: corpo.data_compra });
+    if (corpo.categoria && !dom.categorias.includes(corpo.categoria)) dom.categorias.push(corpo.categoria);
+    const car = meus.find(c => c.id === r.cartao_id), pf = String(r.primeira_fatura || '').slice(0, 7);
+    const onde = `fatura de ${rotuloMes(pf).toLowerCase()}` + (car ? ` (${car.rotulo})` : '') + (r.parcelas > 1 ? `, em ${r.parcelas}x` : '');
+    const texto = novo ? `"${r.descricao}" lançada — ${onde}.` : `Compra atualizada — ${onde}.`;
+    if (eOutro) {   // fica na janela: mantém cartão, data e divisão; limpa o resto e volta para a descrição
+      desc.value = ''; valor.value = ''; vParc.value = ''; obs.value = ''; nParc.value = '1'; mostrarVParc(); tChk.checked = false; tCaixa.style.display = 'none'; tNome.value = ''; tValor.value = '';
+      cat.querySelector('input').value = ''; cat.querySelector('input').dispatchEvent(new Event('input', { bubbles: true })); faturaManual = false; atualizar();
+      feitos.prepend(h('div', { class: 'feito' }, ico('ok'), ` ${r.descricao} · ${brl(r.valor_total)} · ${onde}`)); jan.marcarLimpo(); desc.focus();
+    } else fechar();
+    avisoSalvo(texto, { id: r.id, ver: () => estado.irPara('faturas', { mes: pf, query: { cartao: r.cartao_id } }) }, aoSalvar && aoSalvar(r));
+  };
+  // V1.9: ordem do que mais se usa — descrição, valor e parcelas primeiro
+  const jan = modal({ titulo: modelo ? 'Lançar de novo' : novo ? 'Nova compra no cartão' : 'Editar compra', corpo: h('div', {}, feitos,
+    h('div', { class: 'form-grade' }, campo('Descrição', caixaDesc, { obrig: true, classe: 'cheia' }),
+      campo('Valor total (R$)', valor, { obrig: true, dica: 'Estorno: valor negativo.' }), campo('Parcelas', nParc, { obrig: true }), caixaVParc,
+      campo('Cartão', cartao, { obrig: true }), campo('Data da compra', campoData(data), { obrig: true }), campo('Categoria', cat)),
+    infoParc, campo('Como dividir', divisao.el, { obrig: true }), mais, msg),
+    botoes: [{ texto: 'Cancelar', classe: 'sec', onclick: c => c() },
+      novo ? { texto: 'Salvar e lançar outro', classe: 'sec', atalho: true, titulo: 'Salva e deixa a janela aberta para a próxima (Ctrl+Enter)', onclick: c => salvar(c, true) } : null,
+      { texto: 'Salvar', titulo: 'Enter', onclick: c => salvar(c, false) }].filter(Boolean) });
 }
 // ---------- leitura do PDF no navegador (pdf.js) ----------
 const PDFJS = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
@@ -288,7 +326,7 @@ async function formLote(perfil, aoSalvar, cartaoInicial, mesInicial, opcoes = {}
   const tab = h('div', { class: 'tabela-wrap lote' }, h('table', { class: 't' },
     h('thead', {}, h('tr', {}, h('th', {}, '#'), h('th', {}, h('label', { class: 'chk-dividir', style: { margin: 0 } }, todos, h('span', {}, 'Dividir'))), ['Data da compra', 'Descrição', 'Valor da parcela', 'Parcela', 'Total', 'Divisão', 'Categoria', ''].map(t => h('th', { class: t === 'Total' ? 'num' : '' }, t)))), corpoTab));
   novaLinha(false);
-  const mm = modal({ titulo: 'Lançar vários itens na fatura', larga: true, corpo: h('div', {},
+  const mm = modal({ titulo: 'Lançar vários itens na fatura', larga: true, enterSalva: false, corpo: h('div', {},
     h('div', { class: 'form-grade g3c' }, campo('Cartão', cartao, { obrig: true }), campo('Fatura (mês do vencimento)', fatura, { obrig: true }), campo('Divisão padrão das linhas', divPadrao)),
     h('div', { class: 'importar-pdf' }, h('div', {}, h('b', {}, 'Tem o PDF da fatura?'), h('div', { class: 'dica' }, 'O app lê as compras e preenche as linhas (PDF com senha também: ele pede a senha). Depois é só marcar quais são divididas.')), btnPdf, arquivo),
     statusPdf,
@@ -313,7 +351,7 @@ async function formLote(perfil, aoSalvar, cartaoInicial, mesInicial, opcoes = {}
   if (opcoes.pdf) setTimeout(() => arquivo.click(), 60);
 }
 async function verCompra(id, perfil, aoMudar) {
-  const cp = await GET('/api/compras/' + id), dom = await carregarDominios(), car = dom.cartoes.find(c => c.id === cp.cartao_id), meu = car && car.titular === perfil.email;
+  const cp = await GET('/api/compras/' + id, { forcar: true }), dom = await carregarDominios(), car = dom.cartoes.find(c => c.id === cp.cartao_id), meu = car && car.titular === perfil.email;
   const corpo = h('div', {}, h('div', { class: 'linhas', style: { marginBottom: '12px' } },
     h('span', {}, 'Cartão'), h('span', {}, car ? car.rotulo + ' · ' + car.titular_nome : '—'), h('span', {}, 'Data da compra'), h('span', {}, fmtData(cp.data_compra)),
     h('span', {}, 'Valor total'), h('span', {}, brl(cp.valor_total)), h('span', {}, 'Divisão'), h('span', {}, chipDivisao(cp.divisao, cp.divisao_rotulo)),
@@ -343,9 +381,9 @@ function formTerceiro(item, aoSalvar) {
     h('label', { class: 'chk-linha' }, rec, h('span', {}, h('b', {}, 'Já recebi esse valor'), h('div', { class: 'dica' }, 'Marque quando a pessoa te pagar.'))), msg), botoes });
 }
 /** Painel com o que terceiros devem nas suas compras. */
-async function painelTerceiros(alvo, recarregar) {
-  const r = await GET('/api/terceiros'); if (!r.itens.length) return;
-  alvo.append(h('div', { class: 'painel' }, h('div', { class: 'titulo-painel' }, h('div', {}, h('h2', {}, 'Terceiros'), h('p', { class: 'sub' }, `Compras suas que alguém de fora do casal vai pagar. A receber: ${brl(r.a_receber)}.`))),
+function pintarTerceiros(alvo, r, recarregar) {
+  if (!r || !r.itens || !r.itens.length) { trocar(alvo); return; }
+  trocar(alvo, h('div', { class: 'painel' }, h('div', { class: 'titulo-painel' }, h('div', {}, h('h2', {}, 'Terceiros'), h('p', { class: 'sub' }, `Compras suas que alguém de fora do casal vai pagar. A receber: ${brl(r.a_receber)}.`))),
     tabela([{ titulo: 'Compra', f: x => h('div', {}, x.descricao, h('div', { class: 'sec-txt' }, `${x.cartao} · ${fmtData(x.data_compra)}` + (x.parcelas > 1 ? ` · ${x.parcelas}x` : ''))) },
       { titulo: 'Quem paga', k: 'terceiro' }, { titulo: 'Valor', num: true, f: x => brl(x.terceiro_valor) },
       { titulo: 'Situação', f: x => h('label', { class: 'chk-dividir', title: 'Marque quando receber' }, h('input', { type: 'checkbox', checked: x.recebido, onchange: async ev => { ev.target.disabled = true;
@@ -354,53 +392,75 @@ async function painelTerceiros(alvo, recarregar) {
 
 // ---------- tela ----------
 async function render(alvo, { perfil, dom, query }) {
-  let cartaoSel = query.cartao || null, mesAtual = null;
+  // V1.9: a fatura aberta é a escolhida, a última vista ou a do seu 1º cartão — assim a tela inteira vem numa só ida ao servidor
+  let cartaoSel = query.cartao || estado.cartaoFatura || null, mesAtual = null, seq = 0, ultimo = null;
+  let guardaFiltro = {}, filtroDe = '', selecao = null, selDe = '';
   const lista = h('div', {}), detalhe = h('div', {}), parcs = h('div', {});
   const sel = seletorMes(m => carregar(m));
-  const recarregar = () => carregar(sel.valor());
-  const btns = h('div', { class: 'acoes-linha' }, sel.el, h('button', { class: 'btn', type: 'button', onclick: () => formCompra(perfil, null, recarregar, cartaoSel) }, ico('mais'), 'Nova compra'),
+  const recarregar = () => carregar(sel.valor(), true);
+  estado.atualizarTela = recarregar;
+  const btns = h('div', { class: 'acoes-linha' }, sel.el, h('button', { class: 'btn', type: 'button', onclick: () => formCompra(perfil, null, recarregar, cartaoSel) }, ico('mais'), 'Nova', h('span', { class: 'txt-longo' }, ' compra')),
     h('button', { class: 'btn sec', type: 'button', onclick: () => formLote(perfil, recarregar, cartaoSel, sel.valor()) }, ico('camadas'), 'Lançar vários'),
     h('button', { class: 'btn sec', type: 'button', onclick: () => formLote(perfil, recarregar, cartaoSel, sel.valor(), { pdf: true }) }, ico('arquivo'), 'Importar PDF'),
     h('button', { class: 'btn sec', type: 'button', onclick: async () => gerenciarCartoes(perfil, await carregarDominios(), recarregar) }, ico('cartao'), 'Meus cartões'));
   const terc = h('div', {});
   alvo.append(cabPagina('Cartões e faturas', 'A fatura de cada mês é a que vence nele. Compras parceladas aparecem sozinhas nas faturas seguintes até a última parcela.', btns), lista, detalhe, terc, parcs);
+  const palpite = () => cartaoSel || ((estado.dominios || dom).cartoes.find(c => c.titular === perfil.email && c.ativo) || {}).id || null;
+  const urlFatura = (id, mes) => `/api/faturas/${id}?mes=${mes}`;
 
-  async function carregar(mes) {
-    mesAtual = mes; limpar(lista).append(h('p', { class: 'carregando' }, 'Carregando…')); limpar(detalhe); limpar(parcs); limpar(terc);
-    painelTerceiros(terc, recarregar).catch(() => {});
-    const [r, pc] = await Promise.all([GET('/api/faturas?mes=' + mes), GET('/api/parcelamentos?mes=' + mes)]); if (mesAtual !== mes) return;
+  function carregar(mes, silencioso) {
+    mesAtual = mes; const n = ++seq, vivo = () => n === seq && lista.isConnected, id = palpite();
+    const urls = ['/api/faturas?mes=' + mes, '/api/parcelamentos?mes=' + mes, '/api/terceiros', id ? urlFatura(id, mes) : null];
+    return lerTela(urls, ([r, pc, tr, f]) => pintar(r, pc, tr, f, id, mes, vivo), { vivo, vizinhos: true, opcional: ['/api/terceiros', id ? urlFatura(id, mes) : null],
+      carregando: silencioso ? null : () => { trocar(lista, h('p', { class: 'carregando' }, 'Carregando…')); trocar(detalhe); trocar(parcs); trocar(terc); } })
+      .catch(e => { if (vivo()) trocar(lista, h('div', { class: 'aviso erro' }, e.message)); });
+  }
+  function pintarCartoes(r, mes) {
     const cartoes = r.cartoes.filter(c => !c.restrito || c.total || c.id === cartaoSel).sort((a, b) => (a.titular === perfil.email ? 0 : 1) - (b.titular === perfil.email ? 0 : 1));
-    limpar(lista);
-    if (!cartoes.length) { lista.append(h('div', { class: 'painel' }, h('div', { class: 'vazio' }, 'Nenhum cartão cadastrado ainda. ', h('button', { class: 'btn', type: 'button', onclick: () => formCartao(perfil, null, recarregar) }, ico('mais'), 'Cadastrar meu cartão')))); }
-    else {
-      if (!cartaoSel || !cartoes.some(c => c.id === cartaoSel)) cartaoSel = cartoes[0].id;
-      lista.append(h('div', { class: 'cartoes-lista' }, cartoes.map(c => h('button', { type: 'button', class: 'cartao' + (c.id === cartaoSel ? ' sel' : '') + (c.ativo ? '' : ' inativo'), onclick: () => { cartaoSel = c.id; carregar(mes); } },
-        h('div', { class: 'nome' }, h('span', {}, ico('cartao'), ' ', c.nome), c.restrito ? h('span', { class: 'chip DIVIDIDO', title: 'Você vê só as compras divididas com você' }, 'divididas') : h('span', { class: 'chip ' + (c.paga ? 'paga' : 'aberta') }, c.paga ? 'paga' : c.total ? 'em aberto' : 'sem lançamentos')),
-        h('div', { class: 'tit' }, c.titular === perfil.email ? 'Seu cartão' : 'Cartão de ' + primeiroNome(c.titular_nome), ' · vence ', fmtDataCurta(c.vencimento)),
-        h('div', { class: 'val' }, brl(c.total)), h('div', { class: 'tit' }, c.restrito ? c.lancamentos + ' dividida(s) com você' : c.lancamentos + ' lançamento(s)')))));
-      await desenharFatura(cartaoSel, mes);
-    }
+    if (!cartoes.length) { trocar(lista, h('div', { class: 'painel' }, h('div', { class: 'vazio' }, 'Nenhum cartão cadastrado ainda. ', h('button', { class: 'btn', type: 'button', onclick: () => formCartao(perfil, null, recarregar) }, ico('mais'), 'Cadastrar meu cartão')))); return null; }
+    if (!cartaoSel || !cartoes.some(c => c.id === cartaoSel)) cartaoSel = cartoes[0].id;
+    trocar(lista, h('div', { class: 'cartoes-lista' }, cartoes.map(c => h('button', { type: 'button', class: 'cartao' + (c.id === cartaoSel ? ' sel' : '') + (c.ativo ? '' : ' inativo'), 'data-cartao': c.id, onclick: () => escolherCartao(c.id, mes) },
+      h('div', { class: 'nome' }, h('span', {}, ico('cartao'), ' ', c.nome), c.restrito ? h('span', { class: 'chip DIVIDIDO', title: 'Você vê só as compras divididas com você' }, 'divididas') : h('span', { class: 'chip ' + (c.paga ? 'paga' : 'aberta') }, c.paga ? 'paga' : c.total ? 'em aberto' : 'sem lançamentos')),
+      h('div', { class: 'tit' }, c.titular === perfil.email ? 'Seu cartão' : 'Cartão de ' + primeiroNome(c.titular_nome), ' · vence ', fmtDataCurta(c.vencimento)),
+      h('div', { class: 'val' }, brl(c.total)), h('div', { class: 'tit' }, c.restrito ? c.lancamentos + ' dividida(s) com você' : c.lancamentos + ' lançamento(s)')))));
+    return cartaoSel;
+  }
+  // trocar de cartão: só a fatura muda (a lista de cartões fica)
+  function escolherCartao(id, mes) {
+    cartaoSel = id; estado.cartaoFatura = id;
+    lista.querySelectorAll('.cartao').forEach(b => b.classList.toggle('sel', b.dataset.cartao === id));
+    const n = seq, vivo = () => n === seq && cartaoSel === id && lista.isConnected;
+    lerTela([urlFatura(id, mes)], ([f]) => pintarFatura(f, id, mes), { parte: 'fatura', vivo, carregando: () => trocar(detalhe, h('p', { class: 'carregando' }, 'Carregando fatura…')) })
+      .catch(e => { if (vivo()) trocar(detalhe, h('div', { class: 'aviso erro' }, e.message)); });
+  }
+  function pintar(r, pc, tr, f, idLido, mes, vivo) {
+    ultimo = r; const id = pintarCartoes(r, mes);
+    if (id) { if (f && idLido === id) pintarFatura(f, id, mes); else escolherCartao(id, mes); } else trocar(detalhe);
+    estado.cartaoFatura = id || estado.cartaoFatura;
+    pintarTerceiros(terc, tr, recarregar);
     // V1.5: quanto da sua parte "libera" a cada mês, quando os parcelamentos terminam
     const libera = {}; pc.forEach(p => { const m = somarMeses(p.ultima_fatura, 1); libera[m] = (libera[m] || 0) + Number(p.minha_parte_parcela || 0); });
     const libs = Object.keys(libera).filter(m => libera[m] > 0).sort().slice(0, 8);
     const blocoLib = libs.length ? h('div', { class: 'liberacoes' }, h('div', { class: 'dica' }, 'Quando os parcelamentos terminam, a sua parte por mês diminui:'),
       h('div', { class: 'acoes-linha' }, libs.map(m => h('span', { class: 'chip libera', title: 'A partir de ' + rotuloMes(m) }, ico('calendario'), ' ' + rotuloMesCurto(m) + ': −' + brl(libera[m]) + '/mês')))) : null;
-    parcs.append(h('div', { class: 'painel' }, h('div', { class: 'titulo-painel' }, h('div', {}, h('h2', {}, 'Parcelamentos em andamento'), h('p', { class: 'sub' }, 'Compras parceladas com parcelas a partir de ' + rotuloMes(mes) + ' — dos seus cartões e as divididas com você.'))),
+    trocar(parcs, h('div', { class: 'painel' }, h('div', { class: 'titulo-painel' }, h('div', {}, h('h2', {}, 'Parcelamentos em andamento'), h('p', { class: 'sub' }, 'Compras parceladas com parcelas a partir de ' + rotuloMes(mes) + ' — dos seus cartões e as divididas com você.'))),
       blocoLib,
       tabela([{ titulo: 'Compra', f: p => h('div', {}, p.descricao, h('div', { class: 'sec-txt' }, p.cartao + ' · ' + primeiroNome(p.titular_nome) + ' · comprado em ' + fmtData(p.data_compra))) },
         { titulo: 'Parcela no mês', f: p => p.parcela_atual ? p.parcela_atual + '/' + p.parcelas : '—' }, { titulo: 'Divisão', f: p => chipDivisao(p.divisao, p.divisao_rotulo) },
         { titulo: 'Valor da parcela', num: true, f: p => brl(p.valor_parcela) }, { titulo: 'Restam', num: true, f: p => p.restantes + 'x · ' + brl(p.valor_restante) }, { titulo: 'Termina em', f: p => h('span', { title: 'Última parcela na fatura de ' + rotuloMes(p.ultima_fatura) }, rotuloMesCurto(p.ultima_fatura), p.restantes <= 1 ? h('span', { class: 'chip paga', style: { marginLeft: '6px' } }, 'última') : null) }],
-        pc, { vazio: 'Nenhuma compra parcelada em andamento.', aoClicar: p => verCompra(p.id, perfil, recarregar) })));
+        pc, { vazio: 'Nenhuma compra parcelada em andamento.', aoClicar: p => verCompra(p.id, perfil, recarregar),
+          resumo: p => h('div', { class: 'lin' }, h('div', { class: 'lin-a' }, h('b', {}, p.descricao), h('span', { class: 'lin-v' }, brl(p.valor_parcela))),
+            h('div', { class: 'lin-b' }, h('span', {}, [p.cartao, p.parcela_atual ? 'parcela ' + p.parcela_atual + '/' + p.parcelas : 'começa depois', p.divisao_rotulo].filter(Boolean).join(' · ')), h('span', {}, 'restam ' + p.restantes + 'x · até ' + rotuloMesCurto(p.ultima_fatura)))) })));
   }
-  async function desenharFatura(id, mes) {
-    limpar(detalhe).append(h('p', { class: 'carregando' }, 'Carregando fatura…'));
-    const f = await GET(`/api/faturas/${id}?mes=${mes}`); if (mesAtual !== mes || cartaoSel !== id) return;
+  function pintarFatura(f, id, mes) {
     const meu = f.cartao.titular === perfil.email, outro = meu ? (perfil.parceiro ? perfil.parceiro.apelido : 'parceiro(a)') : 'você', restrito = !!f.restrito;
-    const pagar = meu ? h('button', { class: 'btn ' + (f.paga ? 'sec' : ''), type: 'button', onclick: async () => { try { await PUT(`/api/faturas/${id}/${mes}`, { paga: !f.paga }); toast(f.paga ? 'Fatura marcada como em aberto.' : 'Fatura marcada como paga.'); recarregar(); } catch (e) { toast(e.message, true); } } }, ico(f.paga ? 'x' : 'ok'), f.paga ? 'Desmarcar pagamento' : 'Marcar fatura como paga') : null;
+    const pagar = meu ? h('button', { class: 'btn ' + (f.paga ? 'sec' : ''), type: 'button', onclick: async () => { try { await PUT(`/api/faturas/${id}/${mes}`, { paga: !f.paga }); toast(f.paga ? 'Fatura marcada como em aberto.' : 'Fatura marcada como paga.'); recarregar(); } catch (e) { toast(e.message, true); } } }, ico(f.paga ? 'x' : 'ok'), f.paga ? ['Desmarcar', h('span', { class: 'txt-longo' }, ' pagamento')] : ['Marcar', h('span', { class: 'txt-longo' }, ' fatura como'), ' paga']) : null;
     // V1.5: filtros (texto, categoria, divisão) com o total do que está filtrado
-    const caixaF = h('div', {}), fbF = barraFiltro({ itens: f.itens, perfil, aoMudar: () => desenharF() });
+    if (filtroDe !== id) { guardaFiltro = {}; filtroDe = id; }   // V1.9: o filtro continua quando a fatura se atualiza (mas não passa para outro cartão)
+    const caixaF = h('div', {}), fbF = barraFiltro({ itens: f.itens, perfil, aoMudar: () => desenharF(), guardar: guardaFiltro });
     // V1.7: selecionar várias compras e excluir de uma vez (gastos fixos ficam de fora: encerre em "Gastos fixos")
-    let selecao = null; const selecionaveis = its => its.filter(i => !i.recorrente);
+    if (selDe !== id + '|' + mes) { selecao = null; selDe = id + '|' + mes; } else if (selecao) selecao = new Set([...selecao].filter(x => f.itens.some(i => i.id === x)));
+    const selecionaveis = its => its.filter(i => !i.recorrente);
     const barraSel = its => {
       if (!selecao) return null;
       const alvos = selecionaveis(its), todas = alvos.length && alvos.every(i => selecao.has(i.id)), escolhidas = f.itens.filter(i => selecao.has(i.id));
@@ -419,30 +479,37 @@ async function render(alvo, { perfil, dom, query }) {
       try { const r = await POST('/api/compras/excluir', { ids: escolhidas.map(i => i.id) }); selecao = null; aposExcluir(r, r.n === 1 ? 'Compra excluída.' : r.n + ' compras excluídas.', recarregar); recarregar(); } catch (e) { toast(e.message, true); }
     }
     const colSel = { titulo: '', f: i => i.recorrente ? h('span', { class: 'sel-rot so-cel sec-txt' }, 'gasto fixo: encerre pelo botão') : h('label', { class: 'sel-rot' }, h('input', { type: 'checkbox', class: 'chk-sel', 'aria-label': 'Selecionar ' + i.descricao, checked: selecao.has(i.id), onchange: ev => { ev.target.checked ? selecao.add(i.id) : selecao.delete(i.id); desenharF(); } }), h('span', { class: 'so-cel' }, 'Selecionar para excluir')) };
+    const chkDividir = i => h('label', { class: 'chk-dividir', title: i.recorrente ? 'Gasto fixo: muda a partir deste mês' : 'Marque para dividir meio a meio' }, h('input', { type: 'checkbox', checked: i.divisao === 'DIVIDIDO', 'aria-label': 'Dividir ' + i.descricao, onchange: async ev => {
+      const alvo = ev.target, nova = alvo.checked ? 'DIVIDIDO' : 'INDIVIDUAL'; alvo.disabled = true;
+      try { if (i.recorrente) await __m_pages_fixos.mudarDivisao(i.id, nova, mes); else await PUT('/api/compras/' + i.id + '/divisao', { divisao: nova });
+        toast((alvo.checked ? `"${i.descricao}" agora é dividida` : `"${i.descricao}" agora é só sua`) + (i.recorrente ? ` a partir de ${rotuloMes(mes)}.` : '.')); recarregar(); }
+      catch (e) { alvo.checked = !alvo.checked; alvo.disabled = false; toast(e.message, true); } } }), h('span', { class: 'so-cel' }, ' dividir'));
+    const chipTerceiro = i => i.terceiro ? h('span', { class: 'chip terceiro' + (i.terceiro_recebido ? ' ok' : ''), title: `${i.terceiro} paga ${brl(i.terceiro_valor)} no total` }, ico('usuario'), `${i.terceiro} paga ${brl(i.terceiro_parcela)}` + (i.terceiro_recebido ? ' ✓' : '')) : null;
     const desenharF = () => { const its = fbF.aplicar(f.itens), filt = fbF.ativo(), tot = its.reduce((s2, i) => s2 + Number(i.valor), 0);
-      limpar(caixaF).append(barraSel(its) || '', tabela((selecao ? [colSel] : []).concat([{ titulo: 'Data', f: i => fmtDataCurta(i.data_compra) }, { titulo: 'Descrição', f: i => h('div', {}, i.descricao, i.categoria ? h('div', { class: 'sec-txt' }, i.categoria) : null,
-          i.terceiro ? h('div', {}, h('span', { class: 'chip terceiro' + (i.terceiro_recebido ? ' ok' : ''), title: `${i.terceiro} paga ${brl(i.terceiro_valor)} no total` }, ico('usuario'), `${i.terceiro} paga ${brl(i.terceiro_parcela)}` + (i.terceiro_recebido ? ' ✓' : ''))) : null) },
+      trocar(caixaF, barraSel(its) || '', tabela((selecao ? [colSel] : []).concat([{ titulo: 'Data', f: i => fmtDataCurta(i.data_compra) }, { titulo: 'Descrição', f: i => h('div', {}, i.descricao, i.categoria ? h('div', { class: 'sec-txt' }, i.categoria) : null, i.terceiro ? h('div', {}, chipTerceiro(i)) : null) },
         { titulo: 'Parcela', f: i => i.recorrente ? h('span', { class: 'chip fixo', title: 'Gasto fixo: entra todo mês' }, ico('repetir'), 'fixo') : i.parcelas > 1 ? i.parcela + '/' + i.parcelas : 'à vista' },
-        { titulo: 'Dividir', f: i => meu ? h('label', { class: 'chk-dividir', title: i.recorrente ? 'Gasto fixo: muda a partir deste mês' : 'Marque para dividir meio a meio' }, h('input', { type: 'checkbox', checked: i.divisao === 'DIVIDIDO', onchange: async ev => {
-            const alvo = ev.target, nova = alvo.checked ? 'DIVIDIDO' : 'INDIVIDUAL'; alvo.disabled = true;
-            try { if (i.recorrente) await __m_pages_fixos.mudarDivisao(i.id, nova, mes); else await PUT('/api/compras/' + i.id + '/divisao', { divisao: nova });
-              toast((alvo.checked ? `"${i.descricao}" agora é dividida` : `"${i.descricao}" agora é só sua`) + (i.recorrente ? ` a partir de ${rotuloMes(mes)}.` : '.')); recarregar(); }
-            catch (e) { alvo.checked = !alvo.checked; alvo.disabled = false; toast(e.message, true); } } })) : (i.divisao === 'DIVIDIDO' ? '✓' : '') },
+        { titulo: 'Dividir', f: i => meu ? chkDividir(i) : (i.divisao === 'DIVIDIDO' ? '✓' : '') },
         { titulo: 'Divisão', f: i => chipDivisao(i.divisao, i.divisao_rotulo) },
         { titulo: 'Valor', num: true, f: i => brl(i.valor) },
         { titulo: '', f: i => meu && i.recorrente ? h('div', { class: 'acoes-linha' }, h('button', { class: 'btn sec mini', type: 'button', title: 'Editar gasto fixo', onclick: () => __m_pages_fixos.abrirRecorrente(i.id, perfil, recarregar, mes) }, ico('editar')),
-            h('button', { class: 'btn sec mini', type: 'button', title: 'Encerrar gasto fixo', onclick: async () => __m_pages_fixos.encerrar(await GET('/api/recorrentes/' + i.id), recarregar) }, 'Encerrar'))
+            h('button', { class: 'btn sec mini', type: 'button', title: 'Encerrar gasto fixo', onclick: async () => __m_pages_fixos.encerrar(await GET('/api/recorrentes/' + i.id, { forcar: true }), recarregar) }, 'Encerrar'))
           : meu ? h('div', { class: 'acoes-linha' }, h('button', { class: 'btn sec mini', type: 'button', title: 'Terceiro paga parte', 'aria-label': 'Terceiro paga parte', onclick: () => formTerceiro(i, recarregar) }, ico('usuario'), 'Terceiro'),
-          h('button', { class: 'btn sec mini', type: 'button', title: 'Editar', onclick: async () => formCompra(perfil, await GET('/api/compras/' + i.id), recarregar) }, ico('editar')),
+          h('button', { class: 'btn sec mini', type: 'button', title: 'Editar', onclick: async () => formCompra(perfil, await GET('/api/compras/' + i.id, { forcar: true }), recarregar) }, ico('editar')),
           h('button', { class: 'btn perigo mini', type: 'button', title: 'Excluir', onclick: async () => { if (!(await confirmar('Excluir compra?', `Excluir "${i.descricao}"` + (i.parcelas > 1 ? ` e todas as ${i.parcelas} parcelas (inclusive dos outros meses)?` : '?'), 'Excluir', true))) return; try { const rx = await DEL('/api/compras/' + i.id); aposExcluir(rx, 'Compra excluída.', recarregar); recarregar(); } catch (e) { toast(e.message, true); } } }, ico('lixeira'))) : '' }]), its, { vazio: filt ? 'Nenhum lançamento com esse filtro.' : 'Nenhum lançamento nesta fatura.', rodape: (selecao ? [''] : []).concat(['', filt ? 'Total filtrado (' + its.length + ')' : restrito ? 'Total dividido' : 'Total', '', '', '', brl(filt ? tot : f.total), '']),
-          aoClicar: i => { if (selecao) { if (!i.recorrente) { selecao.has(i.id) ? selecao.delete(i.id) : selecao.add(i.id); desenharF(); } return; } i.recorrente ? (meu && __m_pages_fixos.abrirRecorrente(i.id, perfil, recarregar, mes)) : verCompra(i.id, perfil, recarregar); } })); };
-    limpar(detalhe).append(h('div', { class: 'painel' },
+          aoClicar: i => { if (selecao) { if (!i.recorrente) { selecao.has(i.id) ? selecao.delete(i.id) : selecao.add(i.id); desenharF(); } return; } i.recorrente ? (meu && __m_pages_fixos.abrirRecorrente(i.id, perfil, recarregar, mes)) : verCompra(i.id, perfil, recarregar); },
+          // V1.9: agrupado por dia (total do dia); no celular, descrição e valor em destaque e o resto embaixo
+          grupo: { de: i => i.data_compra, titulo: d => rotuloDia(d), total: l => brl(l.reduce((s2, i) => s2 + Number(i.valor), 0)) },
+          resumo: i => h('div', { class: selecao ? 'lin-sel' : '' }, selecao && !i.recorrente ? h('input', { type: 'checkbox', class: 'chk-sel', 'aria-label': 'Selecionar ' + i.descricao, checked: selecao.has(i.id), onchange: ev => { ev.target.checked ? selecao.add(i.id) : selecao.delete(i.id); desenharF(); } }) : null,
+            h('div', { class: 'lin' }, h('div', { class: 'lin-a' }, h('b', {}, i.descricao), h('span', { class: 'lin-v' }, brl(i.valor))),
+              h('div', { class: 'lin-b' }, h('span', {}, [i.categoria, i.recorrente ? 'fixo' : i.parcelas > 1 ? 'parcela ' + i.parcela + '/' + i.parcelas : 'à vista', i.divisao_rotulo].filter(Boolean).join(' · ')), meu && !selecao ? chkDividir(i) : null),
+              i.terceiro ? h('div', { class: 'lin-c' }, chipTerceiro(i)) : null)) })); };
+    trocar(detalhe, h('div', { class: 'painel' },
       h('div', { class: 'titulo-painel' }, h('div', {}, h('h2', {}, restrito ? `Divididas no cartão de ${primeiroNome(f.titular_nome)} — ${f.rotulo}` : `Fatura ${f.cartao_nome} — ${f.rotulo}`),
         h('p', { class: 'sub' }, restrito ? `${f.cartao_nome} · vence em ${fmtData(f.vencimento)} · você vê só as compras divididas com você (o resto da fatura é privado)` : `${f.titular_nome} · vence em ${fmtData(f.vencimento)}` + (f.paga ? ` · paga em ${fmtData(f.paga_em)}` : ''))),
-        h('div', { class: 'acoes-linha' }, meu ? h('button', { class: 'btn sec', type: 'button', onclick: () => formCompra(perfil, null, recarregar, id) }, ico('mais'), 'Lançar neste cartão') : null,
+        comMais(h('div', { class: 'acoes-linha' }, meu ? h('button', { class: 'btn sec fica', type: 'button', onclick: () => formCompra(perfil, null, recarregar, id) }, ico('mais'), 'Lançar', h('span', { class: 'txt-longo' }, ' neste cartão')) : null,
           meu ? h('button', { class: 'btn sec', type: 'button', onclick: () => formLote(perfil, recarregar, id, mes) }, ico('camadas'), 'Lançar vários nesta fatura') : null,
           meu ? h('button', { class: 'btn sec', type: 'button', onclick: () => __m_pages_fixos.formRecorrente(perfil, { tipo: 'CARTAO', cartao_id: id, divisao: 'DIVIDIDO', dia: 1, inicio: mes }, recarregar, { mes, novo: true }) }, ico('repetir'), 'Gasto fixo') : null,
-          meu && f.itens.some(i => !i.recorrente) ? h('button', { class: 'btn sec btn-selecionar', type: 'button', title: 'Marcar várias compras para excluir de uma vez', onclick: () => { selecao = selecao ? null : new Set(); desenharF(); } }, ico('ok'), 'Selecionar') : null, pagar)),
+          meu && f.itens.some(i => !i.recorrente) ? h('button', { class: 'btn sec btn-selecionar', type: 'button', title: 'Marcar várias compras para excluir de uma vez', onclick: () => { selecao = selecao ? null : new Set(); desenharF(); } }, ico('ok'), 'Selecionar') : null, pagar))),
       h('div', { class: 'kpis' },
         restrito ? null : h('div', { class: 'kpi' }, h('div', { class: 'r' }, 'Total da fatura'), h('div', { class: 'v' }, brl(f.total)), h('div', { class: 'd' }, f.itens.length + ' lançamento(s)')),
         h('div', { class: 'kpi neutro' }, h('div', { class: 'r' }, restrito ? 'Divididas com você' : 'Gastos divididos'), h('div', { class: 'v' }, brl(f.compartilhado)), h('div', { class: 'd' }, restrito ? f.itens.length + ' lançamento(s)' : 'dividido ou todo do outro')),

@@ -8,7 +8,7 @@
  *  • Funções administrativas (instalar, redefinirSenha etc.) só rodam pelo editor do Apps Script (conta proprietária).
  *  • Valores em dinheiro são calculados em CENTAVOS (inteiros) e gravados na planilha com 2 casas decimais.
  */
-var APP = { TZ: 'America/Recife', TITULO: 'Gestão Financeira', VERSAO: 'V1.8 - 30/11/2026', MAX_USUARIOS: 2,
+var APP = { TZ: 'America/Recife', TITULO: 'Gestão Financeira', VERSAO: 'V1.9 - 01/12/2026', MAX_USUARIOS: 2,
   DIA_VIRADA: 5,
   INICIO_PIX_VIRADA: '2026-12-01' };   // V1.8: pix/débito dos dias 1 a DIA_VIRADA entram no acerto do mês anterior enquanto ele não for fechado (a partir desta data; antes, mês da data)   // V1.6: até o dia 5 o app mostra o mês anterior (e ele ainda pode ser fechado); do dia 6 em diante, o mês corrente
 
